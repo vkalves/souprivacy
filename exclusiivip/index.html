@@ -1,11 +1,10 @@
 <!DOCTYPE html><html lang="pt-BR"><head>
-<script src="js/nx.js" defer=""></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gabizinha Costa | Privacy</title>
 <link rel="icon" href="images/faviconV2.png" type="image/png">
-<link rel="preload" href="fonts/poppins-regular.woff2" as="font" type="font/woff2" crossorigin="">
-<!-- NX Analytics: cole aqui a chave da tela quando gerar -->
+<link rel="preload" href="images/banner.webp" as="image" type="image/webp">
+<link rel="preload" href="images/perfil.webp" as="image" type="image/webp">
 <script src="js/nx.js" defer=""></script>
 <style>
 /* ===== Design do perfil (fiel ao original) ===== */
@@ -140,38 +139,6 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .media-unlock{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:flex-end;justify-content:center;padding:96px 16px 22px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.7) 48%,rgba(255,255,255,.96) 82%,#fff 100%);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 62%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 62%);pointer-events:none}
 .media-unlock .unlock-btn{pointer-events:auto}
 
-/* Black Friday */
-.black-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s cubic-bezier(.4,0,.2,1),opacity .5s ease}
-.black-collapse[data-open="true"]{grid-template-rows:1fr;opacity:1}
-.black-collapse-inner{overflow:hidden;min-height:0;transform:translateY(-10px) scale(.98);transition:transform .5s cubic-bezier(.4,0,.2,1)}
-.black-collapse[data-open="true"] .black-collapse-inner{transform:none}
-.black-offer{background:var(--black-bg);border:1px solid var(--black-line);border-radius:18px;padding:18px;margin:12px 0;color:var(--black-ink)}
-.black-head{display:flex;justify-content:space-between;align-items:flex-start}
-.black-logo{display:flex;flex-direction:column;line-height:.9;font-weight:800;letter-spacing:-0.04em}
-.black-logo span{font-size:1.3rem}
-.black-logo strong{font-size:1.8rem;color:var(--plan-orange)}
-.black-logo em{font-style:normal}
-.black-timer{text-align:right;display:flex;flex-direction:column}
-.black-timer small{font-size:.75rem}
-.black-timer b{font-size:1.4rem;font-variant-numeric:tabular-nums}
-.black-msg{display:flex;align-items:center;gap:8px;margin:14px 0}
-.black-msg img{width:32px;height:32px;border-radius:50%;object-fit:cover}
-.black-msg p{margin:0;flex:1;background:var(--black-bubble);border-radius:14px;padding:7px 12px;font-size:.85rem}
-.black-cta{display:block;text-align:center;background:var(--plan-orange);color:#fff!important;font-weight:700;border-radius:999px;padding:13px;border:none;cursor:pointer;width:100%;font-size:1rem}
-.black-cta small{font-size:.7rem}
-.black-original{text-align:right;font-size:.8rem;margin:6px 4px 0}
-.black-note{font-size:.7rem;opacity:.7;margin:10px 0 0}
-
-/* combo vip */
-.vip-combo{padding:24px 20px 20px;border-radius:16px;background:var(--dark-section);color:#fff;box-shadow:0 14px 30px var(--combo-shadow);margin-bottom:18px}
-.vip-combo h2{font-size:1.3rem;line-height:1.25;margin-bottom:10px}
-.vip-combo-description{color:var(--dark-muted);font-size:.9rem;line-height:1.45;margin-bottom:20px}
-.vip-benefits{list-style:none;margin-bottom:22px}
-.vip-benefits li{position:relative;padding-left:25px;margin-bottom:14px;font-size:.88rem;line-height:1.4}
-.vip-benefits li::before{content:'✓';position:absolute;left:0;color:var(--check-green);font-size:1.15rem;font-weight:700;line-height:1}
-.vip-combo-button{width:100%;padding:16px 12px;border:none;border-radius:40px;background:var(--plan-orange);color:#fff;font-size:.86rem;font-weight:800;line-height:1.4;cursor:pointer}
-.vip-combo-button strong{font-weight:800;white-space:nowrap}
-
 /* faq */
 .faq-section{padding:16px;border:1px solid var(--border);border-radius:15px;background:#fff;margin-bottom:20px}
 .faq-section h2{color:var(--orange-primary);font-size:.95rem;font-weight:700;margin-bottom:2px}
@@ -299,7 +266,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
   <div class="age-card">
     <div class="age-logo">privacy<span>.</span></div>
     <div class="age-avatar-wrap">
-      <img class="age-avatar" src="images/perfil.png" alt="Gabizinha Costa">
+      <img class="age-avatar" src="images/perfil.webp" alt="Gabizinha Costa">
       <span class="age-pill-18">+18</span>
     </div>
     <h2 class="age-title" id="ageGateTitle">Conteúdo para maiores de 18 anos</h2>
@@ -316,10 +283,10 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 <main class="container">
 
 <section class="profile-card">
-  <div class="cover-image"><img src="images/banner.png" alt="Capa"></div>
+  <div class="cover-image"><img src="images/banner.webp" alt="Capa"></div>
   <div class="profile-header">
     <div class="avatar-wrap">
-      <div class="avatar-container"><img alt="Foto de perfil" class="profile-photo" src="images/perfil.png"></div>
+      <div class="avatar-container"><img alt="Foto de perfil" class="profile-photo" src="images/perfil.webp"></div>
       <span class="online-dot" role="img" aria-label="Online agora"></span>
     </div>
     <div class="profile-stats">
@@ -352,7 +319,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 <div class="tab-panel" id="posts-panel" role="tabpanel">
   <article class="post">
     <div class="post-user-info">
-      <img class="post-avatar" src="images/perfil.png" alt="">
+      <img class="post-avatar" src="images/perfil.webp" alt="">
       <div>
         <p class="post-name">Gabizinha Costa <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
         <p class="post-username">@gabizinhacosta <span class="post-date">· 29 de nov.</span></p>
@@ -385,7 +352,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
   </article>
   <article class="post">
     <div class="post-user-info">
-      <img class="post-avatar" src="images/perfil.png" alt="">
+      <img class="post-avatar" src="images/perfil.webp" alt="">
       <div>
         <p class="post-name">Gabizinha Costa <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
         <p class="post-username">@gabizinhacosta <span class="post-date">· 29 de nov.</span></p>
@@ -462,7 +429,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
     <div class="checkout-content">
       <div class="checkout-identity">
         <div class="checkout-avatar-ring">
-          <img class="checkout-avatar" src="images/perfil.png" alt="Gabizinha Costa">
+          <img class="checkout-avatar" src="images/perfil.webp" alt="Gabizinha Costa">
         </div>
         <div class="checkout-identity-name">
           <span>Gabizinha Costa</span>
@@ -751,6 +718,8 @@ function abrirCheckout(plano){
   var p=PLANOS[plano]; if(!p) return;
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
   selecionarPlanoCheckout(plano);
+  var idEl=document.querySelector('.checkout-identity');
+  if(idEl) idEl.style.display='';
   document.getElementById('chkStepSummary').style.display='';
   document.getElementById('chkForm').style.display='none';
   document.getElementById('chkPago').style.display='none';
@@ -769,6 +738,8 @@ function fecharCheckout(){
 }
 function voltarResumo(){
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  var idEl=document.querySelector('.checkout-identity');
+  if(idEl) idEl.style.display='';
   document.getElementById('chkForm').style.display='none';
   document.getElementById('chkStepSummary').style.display='';
 }
@@ -820,6 +791,8 @@ async function iniciarPagamentoPix(){
     errEl.style.display='block';
     return;
   }
+  var idEl=document.querySelector('.checkout-identity');
+  if(idEl) idEl.style.display='none';
   document.getElementById('chkStepSummary').style.display='none';
   document.getElementById('chkForm').style.display='';
   document.getElementById('chkPixCode').value=code;

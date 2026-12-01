@@ -3,6 +3,11 @@
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
 const DEFAULT_API_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
+const PLAN_PRICES = {
+  mensal: 25.00,
+  trimestral: 45.00,
+  semestral: 80.00
+};
 
 // Cache em memória (best-effort na instância warm da Vercel)
 global.__wiinpayPayments = global.__wiinpayPayments || new Map();
@@ -22,7 +27,10 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const amount = Number(body.amount || body.value || 0);
+    const planoKey = String(body.plano || '').trim();
+    const amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
+      ? PLAN_PRICES[planoKey]
+      : Number(body.amount || body.value || 0);
 
     if (!Number.isFinite(amount) || amount < 3) {
       return res.status(400).json({ error: 'Valor inválido (mínimo R$ 3,00).' });
