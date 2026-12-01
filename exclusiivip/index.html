@@ -1,0 +1,507 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+<script src="js/nx.js" defer=""></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gabizinha Costa | Privacy</title>
+<link rel="icon" href="images/faviconV2.png" type="image/png">
+<link rel="preload" href="fonts/poppins-regular.woff2" as="font" type="font/woff2" crossorigin="">
+<!-- NX Analytics: cole aqui a chave da tela quando gerar -->
+<script src="js/nx.js" defer=""></script>
+<style>
+/* ===== Design do perfil (fiel ao original) ===== */
+:root{
+  --bg-body:#fdfcfc; --white:#ffffff;
+  --text-dark:#404040; --text-gray:#8f8f8f;
+  --border:#f4f4f4; --border-line:#ececec;
+  --orange-primary:oklch(0.743 0.13 48);
+  --plan-orange:oklch(0.748 0.157 54.3);
+  --plan-shadow:oklch(0.743 0.13 48 / 20%);
+  --combo-shadow:oklch(0.743 0.13 48 / 22%);
+  --ig-circle-bg:oklch(0.98 0.005 85);
+  --verified-blue:oklch(0.6 0.2 255);
+  --bubble-bg:oklch(0.951 0.012 80);
+  --lock-ink:oklch(0.558 0.04 266);
+  --tile-bg:oklch(0.964 0.022 58);
+  --dark-section:oklch(0.182 0 0);
+  --dark-muted:oklch(0.828 0 0);
+  --check-green:oklch(0.739 0.107 151);
+  --faq-line:oklch(0.931 0 0);
+  --avatar-shadow:rgba(0,0,0,.10);
+  --black-bg:oklch(0.955 0.015 75);
+  --black-bubble:oklch(0.83 0.09 60);
+  --black-line:oklch(0.88 0.02 75);
+  --black-ink:oklch(0.15 0 0);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--bg-body);color:var(--text-dark);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+img{display:block}
+button{font-family:inherit}
+.container{max-width:480px;margin:0 auto;padding:10px}
+
+/* topo */
+.top-nav{background:#fff;padding:12px max(10px,calc((100% - 480px)/2 + 10px));display:flex;align-items:center;justify-content:flex-start;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.logo{font-size:1.35rem;font-weight:800;letter-spacing:-0.03em;line-height:1;text-transform:lowercase}
+.logo span{color:var(--orange-primary)}
+
+/* perfil */
+.profile-card{background:var(--white);border-radius:15px;border:1px solid var(--border);overflow:hidden;margin-bottom:15px}
+.cover-image{height:130px;width:100%;overflow:hidden;background:#e6e6e6;position:relative}
+.cover-image img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
+.profile-header{display:flex;justify-content:space-between;align-items:flex-end;padding:0 15px;margin-top:-45px}
+.avatar-container{width:90px;height:90px;border-radius:50%;border:4px solid #fff;overflow:hidden;background:#fff;box-shadow:0 2px 5px var(--avatar-shadow);position:relative;z-index:2}
+.profile-photo{width:100%;height:100%;object-fit:cover}
+.profile-stats{display:flex;gap:12px;padding-bottom:10px;font-size:.8rem;color:var(--text-gray);font-weight:600}
+.profile-stats span{display:inline-flex;align-items:center;gap:4px}
+.profile-stats svg{width:13px;height:13px;flex:none}
+.profile-info{padding:15px}
+.display-name{font-size:1.1rem;font-weight:700;color:#000;display:flex;align-items:center;gap:3px}
+.badge{width:16px;height:16px;fill:var(--verified-blue);flex:none}
+.username{color:var(--text-gray);font-size:.85rem;margin-bottom:8px}
+.bio{font-size:.9rem;line-height:1.4;margin-bottom:10px}
+.instagram-link{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:none;border-radius:50%;background:var(--ig-circle-bg);margin-top:5px}
+.instagram-link svg{width:18px;height:18px}
+
+/* planos */
+.subscription-box{padding:0 15px 20px}
+.section-label{font-size:.85rem;font-weight:700;margin-bottom:10px;color:#525252}
+.plan-btn{width:100%;padding:16px;border-radius:30px;border:none;display:flex;justify-content:space-between;font-weight:700;margin-bottom:10px;cursor:pointer;background:var(--plan-orange);color:#fff;box-shadow:0 4px 12px var(--plan-shadow);font-size:.95rem}
+.promo-header{display:flex;justify-content:space-between;align-items:center;margin-top:15px;color:var(--text-gray);font-size:.85rem;font-weight:700}
+.promo-toggle{background:none;border:none;padding:4px;cursor:pointer;color:#525252;display:inline-flex}
+.promo-toggle svg{transition:transform .35s cubic-bezier(.4,0,.2,1);width:18px;height:18px}
+.promo-toggle[aria-expanded="false"] svg{transform:rotate(180deg)}
+.promo-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s cubic-bezier(.4,0,.2,1),opacity .22s ease}
+.promo-collapse[data-open="true"]{grid-template-rows:1fr;opacity:1}
+.promo-collapse-inner{overflow:hidden;min-height:0;transform:translateY(-8px);transition:transform .35s cubic-bezier(.4,0,.2,1)}
+.promo-collapse[data-open="true"] .promo-collapse-inner{transform:none}
+
+/* tabs */
+.tabs-nav{display:flex;border:1px solid var(--border);border-radius:12px;background:#fff;margin-bottom:15px;overflow:hidden}
+.tab{flex:1;padding:15px;border:none;background:none;color:var(--text-gray);font-weight:700;cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center;gap:6px}
+.tab svg{width:14px;height:14px;flex:none}
+.tab.active{color:var(--orange-primary);border-bottom:3px solid var(--orange-primary)}
+.tab-panel[hidden]{display:none!important}
+
+/* feed */
+.post{background:#fff;border-radius:15px;border:1px solid var(--border);overflow:hidden;margin-bottom:20px}
+.post-user-info{display:flex;align-items:center;padding:12px;gap:10px}
+.post-name{font-weight:700;color:#000;display:flex;align-items:center;gap:3px;font-size:.95rem}
+.post-username{color:var(--text-gray);font-size:.8rem}
+.post-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}
+.post-more{margin-left:auto;color:var(--text-gray)}
+.feed-media-content{position:relative;width:100%;aspect-ratio:1446/1262;background:var(--bubble-bg);overflow:hidden;container-type:inline-size;cursor:pointer}
+.bubble-outline{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:37;stroke-linecap:round;stroke-linejoin:round}
+.lock-icon{position:absolute;left:50%;top:45.44%;transform:translate(-50%,-50%);width:5.95cqw;height:auto;fill:none;stroke:var(--lock-ink);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+.lock-icon .keyhole{stroke-width:3.5}
+.lock-stats{position:absolute;left:50%;top:54.64%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2.4cqw;color:var(--lock-ink);font-size:3.5cqw;font-weight:400;white-space:nowrap}
+.lock-stats span{display:inline-flex;align-items:center;gap:1.05cqw}
+.lock-stats svg{width:1.15em;height:1.15em}
+.post-actions{align-items:center;display:flex;justify-content:space-between;padding:15px;font-size:1.3rem;color:#919191}
+.left-actions{display:flex;gap:20px;align-items:center}
+.left-actions svg{width:22px;height:22px}
+.tip-icon{border:1.5px solid #919191;border-radius:50%;width:25px;height:25px;display:flex;align-items:center;justify-content:center;font-size:.9rem;font-weight:bold}
+.bookmark svg{width:22px;height:22px}
+
+/* grade de mídias */
+.media-gallery{background:#fff;border:1px solid var(--border);border-radius:15px;overflow:hidden;margin-bottom:20px}
+.media-filters{display:flex;align-items:center;justify-content:center;gap:6px;padding:14px 10px}
+.media-filter{border:none;border-radius:24px;background:transparent;color:var(--text-dark);padding:8px 12px;font-size:.82rem;cursor:pointer}
+.media-filter.active{background:oklch(0.964 0.022 58);color:var(--orange-primary)}
+.media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 12px 16px;background:#fff}
+.media-tile{position:relative;aspect-ratio:1;background:var(--tile-bg);overflow:hidden;container-type:inline-size;border-radius:10px}
+.media-tile .bubble-outline{stroke-width:32}
+.media-tile .lock-icon{top:50%;width:18cqw}
+.media-vip{position:absolute;top:6px;left:6px;background:var(--orange-primary);color:#fff;font-size:.6rem;font-weight:700;padding:2px 6px;border-radius:4px;line-height:1.4}
+.media-duration{position:absolute;bottom:6px;right:6px;background:rgba(64,64,64,.7);color:#fff;font-size:.65rem;font-weight:700;padding:2px 5px;border-radius:4px;line-height:1.4}
+
+/* Black Friday */
+.black-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s cubic-bezier(.4,0,.2,1),opacity .5s ease}
+.black-collapse[data-open="true"]{grid-template-rows:1fr;opacity:1}
+.black-collapse-inner{overflow:hidden;min-height:0;transform:translateY(-10px) scale(.98);transition:transform .5s cubic-bezier(.4,0,.2,1)}
+.black-collapse[data-open="true"] .black-collapse-inner{transform:none}
+.black-offer{background:var(--black-bg);border:1px solid var(--black-line);border-radius:18px;padding:18px;margin:12px 0;color:var(--black-ink)}
+.black-head{display:flex;justify-content:space-between;align-items:flex-start}
+.black-logo{display:flex;flex-direction:column;line-height:.9;font-weight:800;letter-spacing:-0.04em}
+.black-logo span{font-size:1.3rem}
+.black-logo strong{font-size:1.8rem;color:var(--plan-orange)}
+.black-logo em{font-style:normal}
+.black-timer{text-align:right;display:flex;flex-direction:column}
+.black-timer small{font-size:.75rem}
+.black-timer b{font-size:1.4rem;font-variant-numeric:tabular-nums}
+.black-msg{display:flex;align-items:center;gap:8px;margin:14px 0}
+.black-msg img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.black-msg p{margin:0;flex:1;background:var(--black-bubble);border-radius:14px;padding:7px 12px;font-size:.85rem}
+.black-cta{display:block;text-align:center;background:var(--plan-orange);color:#fff!important;font-weight:700;border-radius:999px;padding:13px;border:none;cursor:pointer;width:100%;font-size:1rem}
+.black-cta small{font-size:.7rem}
+.black-original{text-align:right;font-size:.8rem;margin:6px 4px 0}
+.black-note{font-size:.7rem;opacity:.7;margin:10px 0 0}
+
+/* combo vip */
+.vip-combo{padding:24px 20px 20px;border-radius:16px;background:var(--dark-section);color:#fff;box-shadow:0 14px 30px var(--combo-shadow);margin-bottom:18px}
+.vip-combo h2{font-size:1.3rem;line-height:1.25;margin-bottom:10px}
+.vip-combo-description{color:var(--dark-muted);font-size:.9rem;line-height:1.45;margin-bottom:20px}
+.vip-benefits{list-style:none;margin-bottom:22px}
+.vip-benefits li{position:relative;padding-left:25px;margin-bottom:14px;font-size:.88rem;line-height:1.4}
+.vip-benefits li::before{content:'✓';position:absolute;left:0;color:var(--check-green);font-size:1.15rem;font-weight:700;line-height:1}
+.vip-combo-button{width:100%;padding:16px 12px;border:none;border-radius:40px;background:var(--plan-orange);color:#fff;font-size:.86rem;font-weight:800;line-height:1.4;cursor:pointer}
+.vip-combo-button strong{font-weight:800;white-space:nowrap}
+
+/* faq */
+.faq-section{padding:22px 16px 16px;border:1px solid var(--border);border-radius:16px;background:#fff;margin-bottom:20px}
+.faq-section h2{color:var(--orange-primary);text-align:center;font-size:1.3rem;margin-bottom:20px}
+.faq-item{border:1px solid var(--faq-line);border-radius:12px;padding:15px;margin-bottom:12px}
+.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:14px;color:var(--text-dark);font-size:.92rem;font-weight:700;line-height:1.4;cursor:pointer;list-style:none}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:'+';flex:0 0 auto;color:var(--orange-primary);font-size:1.5rem;font-weight:700;line-height:1}
+.faq-item[open] summary::after{content:'−'}
+.faq-item p{color:var(--text-gray);font-size:.86rem;line-height:1.55;margin-top:12px}
+
+/* ===== Checkout (fiel ao original) ===== */
+:root{
+  --checkout-background:oklch(0.981 0.008 75);
+  --checkout-surround:rgba(64,64,64,.72);
+  --checkout-ink:oklch(0.29 0.025 260);
+  --checkout-muted:oklch(0.57 0.014 260);
+  --checkout-accent:oklch(0.746 0.168 51);
+  --checkout-soft:oklch(0.949 0.013 75);
+  --checkout-white:#fff;
+  --checkout-wallet:oklch(0.15 0 0);
+  --checkout-shadow:0 24px 80px rgba(0,0,0,.22);
+  --checkout-cta:oklch(0.63 0.2 47);
+  --checkout-cta-strong:oklch(0.57 0.2 47);
+  --checkout-cta-ink:#fff;
+  --checkout-cta-glow:0 12px 28px oklch(0.63 0.2 47 / 38%);
+}
+.checkout-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:var(--checkout-surround);padding:24px 16px;overflow:auto}
+.checkout-overlay.show{display:flex}
+.checkout-sheet{width:min(100%,600px);margin:0 auto;background:var(--checkout-background);color:var(--checkout-ink);border-radius:24px;overflow:hidden;box-shadow:var(--checkout-shadow);position:relative}
+.checkout-cover{width:100%;height:120px;object-fit:cover;object-position:center 22%;display:block}
+.checkout-close{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;background:var(--checkout-white);color:var(--checkout-ink);display:inline-flex;align-items:center;justify-content:center;border:none;cursor:pointer}
+.checkout-close svg{width:20px;height:20px}
+.checkout-content{padding:0 24px 26px}
+.checkout-identity{display:flex;gap:18px;align-items:center;margin-top:-29px;position:relative}
+.checkout-avatar{width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid var(--checkout-background);flex-shrink:0}
+.checkout-identity h1{margin:24px 0 0;font-size:22px;font-weight:750;line-height:1.2}
+.checkout-username{margin:2px 0 0;color:var(--checkout-muted);font-size:17px}
+.checkout-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;margin:22px 0 19px}
+.checkout-price{font-size:32px;font-weight:750;line-height:1.2}
+.checkout-plan{color:var(--checkout-muted);font-size:14px}
+.checkout-method-title{font-size:24px;font-weight:700;margin:0 0 16px}
+.checkout-qr{width:min(100%,254px);aspect-ratio:1;border:2px solid var(--checkout-ink);border-radius:8px;margin:0 auto 16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;text-align:center;padding:24px}
+.checkout-qr svg,.checkout-qr img{width:100%;height:100%}
+.checkout-qr-ready{padding:8px}
+.checkout-pix-row{display:flex;align-items:center;gap:8px;border:1px solid var(--checkout-accent);border-radius:30px;padding:5px 5px 5px 16px;margin-bottom:12px;min-width:0}
+.checkout-pix-row input{flex:1;width:0;min-width:0;color:var(--checkout-ink);border:0;background:transparent;font-size:14px;outline:none}
+.checkout-pix-copy{border-radius:24px;background:var(--checkout-accent);color:#fff;padding:10px 16px;font-weight:700;flex-shrink:0;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.checkout-method{display:flex;justify-content:center;align-items:center;width:100%;height:48px;border-radius:26px;font-size:17px;margin-top:10px}
+.checkout-cta{background:var(--checkout-cta);color:var(--checkout-cta-ink);font-size:18px;font-weight:750;box-shadow:var(--checkout-cta-glow);border:none;cursor:pointer}
+.checkout-cta:active{transform:translateY(1px)}
+.checkout-payment-status{margin:16px 0 0;display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;color:var(--checkout-muted);text-align:center;line-height:1.5}
+.checkout-confirmed{text-align:center;padding:32px 0}
+.checkout-confirmed svg{width:54px;height:54px;color:var(--checkout-accent);margin:auto}
+.checkout-confirmed h2{font-size:22px;font-weight:750;margin:12px 0 4px}
+.checkout-confirmed p{color:var(--checkout-muted);font-size:15px;margin-bottom:20px}
+@media (max-width:480px){
+  .checkout-overlay{padding:0;background:var(--checkout-background)}
+  .checkout-sheet{min-height:100dvh;border-radius:0;box-shadow:none}
+  .checkout-content{padding:0 20px 24px}
+  .checkout-identity{gap:12px}
+  .checkout-identity h1{font-size:20px}
+  .checkout-username{font-size:15px}
+  .checkout-cover{height:110px}
+  .checkout-price{font-size:30px}
+}
+@media (prefers-reduced-motion:reduce){
+  .promo-collapse,.promo-collapse-inner,.promo-toggle svg,.black-collapse,.black-collapse-inner{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="profile-site">
+
+<nav class="top-nav"><h1 class="logo">privacy<span>.</span></h1></nav>
+
+<main class="container">
+
+<section class="profile-card">
+  <div class="cover-image"><img src="images/banner.png" alt="Capa"></div>
+  <div class="profile-header">
+    <div class="avatar-container"><img alt="Foto de perfil" class="profile-photo" src="images/perfil.png"></div>
+    <div class="profile-stats">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg> 327</span>
+      <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg> 197</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> 286</span>
+      <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg> 43.9K</span>
+    </div>
+  </div>
+  <div class="profile-info">
+    <h2 class="display-name">Gabizinha Costa <svg class="badge" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Zm9.3 4.48h.01"></path><path d="m9 12 2 2 4-4"></path></svg></h2>
+    <p class="username">@gabizinhacosta</p>
+    <p class="bio">Minha bucetinha tá latejando…
+Vem ver o que sua gordinha favorita aprontou hoje 😈
+Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço vídeos e fotos personalizadas, chamadas e dou toda a atenção que você merece. Vem ficar viciado em mim. ✨</p>
+  </div>
+  <div class="subscription-box">
+    <p class="section-label">Assinaturas</p>
+    <button class="plan-btn" type="button" onclick="abrirCheckout('mensal')"><span>1 mês</span><span>R$ 24,90</span></button>
+    <div class="promo-header">
+      <p class="section-label" style="margin:0">Promoções</p>
+      <button type="button" class="promo-toggle" aria-label="Fechar promoções" aria-expanded="true" id="promoToggle" onclick="togglePromos()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"></path></svg></button>
+    </div>
+    <div class="promo-collapse" data-open="true" id="promoCollapse">
+      <div class="promo-collapse-inner">
+        <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span>3 meses (30% off)</span><span>R$ 29,90</span></button>
+        <button class="plan-btn" type="button" onclick="abrirCheckout('semestral')"><span>6 meses (40% off)</span><span>R$ 49,90</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="tabs-nav" role="tablist" aria-label="Conteúdo do perfil">
+  <button class="tab active" id="posts-tab" role="tab" aria-selected="true" aria-controls="posts-panel" type="button" onclick="trocarAba('posts')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M12 18h.01"></path></svg> 268 Postagens</button>
+  <button class="tab" id="media-tab" role="tab" aria-selected="false" aria-controls="media-panel" type="button" onclick="trocarAba('media')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg><span style="margin-left:4px">489 Mídias</span></button>
+</div>
+
+<div class="tab-panel" id="posts-panel" role="tabpanel">
+  <article class="post">
+    <div class="post-user-info">
+      <img class="post-avatar" src="images/perfil.png" alt="">
+      <div>
+        <p class="post-name">Gabizinha Costa <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
+        <p class="post-username">@gabizinhacosta</p>
+      </div>
+      <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
+    </div>
+    <div class="feed-media-content" role="button" tabindex="0" aria-label="Conteúdo bloqueado">
+      <svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg>
+      <svg aria-label="Conteúdo bloqueado" class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg>
+      <div class="lock-stats">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg> 327</span>
+        <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg> 197</span>
+        <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg> 43.9K</span>
+      </div>
+    </div>
+    <div class="post-actions">
+      <div class="left-actions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        <span class="tip-icon">$</span>
+      </div>
+      <span class="bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></span>
+    </div>
+  </article>
+</div>
+
+<section class="tab-panel media-gallery" id="media-panel" role="tabpanel" hidden="">
+  <div class="media-filters">
+    <button class="media-filter active" data-filter="all" type="button" onclick="filtrarMidia('all',this)">Todos</button>
+    <button class="media-filter" data-filter="photos" type="button" onclick="filtrarMidia('photos',this)">Fotos</button>
+    <button class="media-filter" data-filter="videos" type="button" onclick="filtrarMidia('videos',this)">Vídeos</button>
+    <button class="media-filter" data-filter="paid" type="button" onclick="filtrarMidia('paid',this)">Pagos</button>
+  </div>
+  <div class="media-grid" id="media-grid"><div class="media-tile" data-kind="photos" data-paid="0" role="img" aria-label="Foto bloqueado 1"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg></div><div class="media-tile" data-kind="videos" data-paid="0" role="img" aria-label="Vídeo bloqueado 2"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-duration">▶ 0:42</span></div><div class="media-tile" data-kind="photos" data-paid="1" role="img" aria-label="Foto bloqueado 3"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-vip">VIP</span></div><div class="media-tile" data-kind="videos" data-paid="0" role="img" aria-label="Vídeo bloqueado 4"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-duration">▶ 1:15</span></div><div class="media-tile" data-kind="photos" data-paid="0" role="img" aria-label="Foto bloqueado 5"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg></div><div class="media-tile" data-kind="videos" data-paid="1" role="img" aria-label="Vídeo bloqueado 6"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-vip">VIP</span><span class="media-duration">▶ 2:04</span></div><div class="media-tile" data-kind="photos" data-paid="0" role="img" aria-label="Foto bloqueado 7"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg></div><div class="media-tile" data-kind="videos" data-paid="0" role="img" aria-label="Vídeo bloqueado 8"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-duration">▶ 0:38</span></div><div class="media-tile" data-kind="photos" data-paid="1" role="img" aria-label="Foto bloqueado 9"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-vip">VIP</span></div><div class="media-tile" data-kind="videos" data-paid="0" role="img" aria-label="Vídeo bloqueado 10"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-duration">▶ 1:55</span></div><div class="media-tile" data-kind="photos" data-paid="0" role="img" aria-label="Foto bloqueado 11"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg></div><div class="media-tile" data-kind="videos" data-paid="1" role="img" aria-label="Vídeo bloqueado 12"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-vip">VIP</span><span class="media-duration">▶ 3:10</span></div><div class="media-tile" data-kind="photos" data-paid="0" role="img" aria-label="Foto bloqueado 13"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg></div><div class="media-tile" data-kind="videos" data-paid="0" role="img" aria-label="Vídeo bloqueado 14"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-duration">▶ 0:52</span></div><div class="media-tile" data-kind="photos" data-paid="1" role="img" aria-label="Foto bloqueado 15"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-vip">VIP</span></div><div class="media-tile" data-kind="videos" data-paid="0" role="img" aria-label="Vídeo bloqueado 16"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-duration">▶ 1:30</span></div><div class="media-tile" data-kind="photos" data-paid="0" role="img" aria-label="Foto bloqueado 17"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg></div><div class="media-tile" data-kind="videos" data-paid="1" role="img" aria-label="Vídeo bloqueado 18"><svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"></path></svg><svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"></path><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"></rect><path class="keyhole" d="M42.5,59.5 V76.5"></path></svg><span class="media-vip">VIP</span><span class="media-duration">▶ 1:45</span></div></div>
+</section>
+
+<!-- BLACK FRIDAY -->
+<div class="black-collapse" id="blackCollapse" data-open="false" inert="">
+  <div class="black-collapse-inner">
+    <section class="black-offer" aria-label="Oferta Black">
+      <div class="black-head">
+        <div class="black-logo"><span>black</span><strong>privacy<em>.</em></strong></div>
+        <div class="black-timer"><small>Termina em</small><b id="blackTimer">30:00</b></div>
+      </div>
+      <div class="black-msg"><img src="images/perfil.png" alt=""><p>Restam apenas 2 combos neste valor.</p></div>
+      <button class="black-cta" type="button" onclick="abrirCheckout('vipblack')">Assinar por R$ 39,90 <small>(33% off)</small></button>
+      <p class="black-original">Preço original <s>R$ 59,90</s></p>
+      <p class="black-note" id="blackNote">Super Combo VIP por R$ 39,90. Oferta válida até 02/12/2026.</p>
+    </section>
+  </div>
+</div>
+
+<!-- COMBO VIP -->
+<section class="vip-combo" id="vip-combo" aria-labelledby="vip-combo-title">
+  <h2 id="vip-combo-title">🔥 Super Combo VIP Exclusivo</h2>
+  <p class="vip-combo-description">Tenha acesso completo e irrestrito a todos os meus conteúdos</p>
+  <ul class="vip-benefits">
+    <li>Acesso Vitalício ao meu Privacy VIP</li>
+    <li>Entrada no Grupo VIP Secreto no Telegram</li>
+    <li>Uma chamada de vídeo exclusiva comigo</li>
+    <li>Meu número pessoal de WhatsApp</li>
+    <li>Pedidos de vídeos e fotos personalizadas por mim</li>
+  </ul>
+  <button class="vip-combo-button" type="button" onclick="abrirCheckout('vip')">🔥 QUERO O SUPER COMBO <strong>R$ 59,90</strong></button>
+</section>
+
+<!-- FAQ -->
+<section class="faq-section" aria-labelledby="faq-title">
+  <h2 id="faq-title">Perguntas Frequentes</h2>
+  <details class="faq-item"><summary>É sigiloso? Vai aparecer na fatura?</summary><p>Sim, 100% sigiloso e discreto. Cobrança neutra sem qualquer menção a nomes adultos ou modelos.</p></details>
+  <details class="faq-item"><summary>Quando tenho acesso depois do pagamento?</summary><p>O acesso é liberado instantaneamente! Assim que o Pix é detectado (em média 5 a 10 segundos), você é redirecionado para a área VIP.</p></details>
+  <details class="faq-item"><summary>Posso cancelar quando quiser?</summary><p>Sim, todos os pagamentos são pontuais sem renovações automáticas inesperadas. Você renova apenas se quiser.</p></details>
+  <details class="faq-item"><summary>Tem garantia ou reembolso?</summary><p>Sim! Garantia total incondicional de 7 dias com devolução direta caso não goste.</p></details>
+</section>
+
+</main>
+
+<!-- CHECKOUT -->
+<div class="checkout-overlay" id="checkoutOverlay">
+  <div class="checkout-sheet">
+    <img class="checkout-cover" src="images/banner.png" alt="">
+    <button class="checkout-close" onclick="fecharCheckout()" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+    <div class="checkout-content">
+      <div class="checkout-identity">
+        <img class="checkout-avatar" src="images/perfil.png" alt="">
+        <div><h1>Gabizinha Costa</h1><p class="checkout-username">@gabizinhacosta</p></div>
+      </div>
+      <div class="checkout-total">
+        <span class="checkout-price" id="chkPreco">R$ 24,90</span>
+        <span class="checkout-plan" id="chkPlano">Assinatura de 1 mês</span>
+      </div>
+      <div id="chkForm">
+        <h2 class="checkout-method-title">Pagamento via Pix</h2>
+        <div class="checkout-qr" id="chkQr"></div>
+        <div class="checkout-pix-row">
+          <input id="chkPixCode" type="text" readonly="" value="Gerando seu Pix…">
+          <button class="checkout-pix-copy" type="button" onclick="copiarPix()">Copiar Pix</button>
+        </div>
+        <button class="checkout-method checkout-cta" type="button" onclick="consultarAgora()">Já fiz o pagamento</button>
+        <p class="checkout-payment-status" id="chkStatus">Aguardando confirmação do pagamento</p>
+      </div>
+      <div id="chkPago" style="display:none">
+        <div class="checkout-confirmed">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.8 10A10 10 0 1 1 17 3.34"></path><path d="m9 11 3 3L22 4"></path></svg>
+          <h2>Pagamento confirmado</h2>
+          <p>Tudo certo! Seu acesso está liberado.</p>
+          <button class="checkout-method checkout-cta" type="button" onclick="fecharCheckout()">Continuar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== planos (preço validado no servidor: pix.php) ===== */
+var PLANOS = {
+  mensal:     { label: 'Assinatura de 1 mês',      preco: 24.90 },
+  trimestral: { label: 'Assinatura de 3 meses',    preco: 29.90 },
+  semestral:  { label: 'Assinatura de 6 meses',    preco: 49.90 },
+  vip:        { label: 'Super Combo VIP',          preco: 59.90 },
+  vipblack:   { label: 'Super Combo VIP (Black)',  preco: 39.90 }
+};
+var txAtual = '', checkIv = null;
+
+function brl(v){ return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+
+/* abas */
+function trocarAba(aba){
+  var p=document.getElementById('posts-panel'), m=document.getElementById('media-panel');
+  var bp=document.getElementById('posts-tab'), bm=document.getElementById('media-tab');
+  if(aba==='media'){ p.hidden=true; m.hidden=false; bp.classList.remove('active'); bm.classList.add('active'); bp.setAttribute('aria-selected','false'); bm.setAttribute('aria-selected','true'); }
+  else { m.hidden=true; p.hidden=false; bm.classList.remove('active'); bp.classList.add('active'); bm.setAttribute('aria-selected','false'); bp.setAttribute('aria-selected','true'); }
+}
+
+/* promoções colapsáveis */
+function togglePromos(){
+  var c=document.getElementById('promoCollapse'), t=document.getElementById('promoToggle');
+  var aberto=c.getAttribute('data-open')==='true';
+  c.setAttribute('data-open', aberto?'false':'true');
+  c.toggleAttribute('inert', aberto);
+  t.setAttribute('aria-expanded', aberto?'false':'true');
+}
+
+/* grade de mídias (18 blocos, como no original) */
+(function(){
+  var dur=['0:42','1:15','2:04','0:38','1:55','3:10','0:52','1:30','1:45'];
+  var lockSvg='<svg aria-hidden="true" class="bubble-outline" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1446 1262"><path d="M530,1320 L561,1205 A694,694 0 1 0 51.6,710 L214,1320"/></svg>'+
+    '<svg class="lock-icon" viewBox="0 0 86 99"><path d="M20.5,40 V24.75 A22,22 0 0 1 64.5,24.75 V40"/><rect height="50.5" rx="8" width="80.5" x="2.75" y="42.75"/><path class="keyhole" d="M42.5,59.5 V76.5"/></svg>';
+  var grid=document.getElementById('media-grid'), html='';
+  for(var i=0;i<18;i++){
+    var ehVideo=i%2===1, pago=i%3===2;
+    html+='<div class="media-tile" data-kind="'+(ehVideo?'videos':'photos')+'" data-paid="'+(pago?'1':'0')+'" role="img" aria-label="'+(ehVideo?'Vídeo':'Foto')+' bloqueado '+(i+1)+'">'+lockSvg+(pago?'<span class="media-vip">VIP</span>':'')+(ehVideo?'<span class="media-duration">▶ '+dur[Math.floor(i/2)]+'</span>':'')+'</div>';
+  }
+  grid.innerHTML=html;
+})();
+function filtrarMidia(f,el){
+  document.querySelectorAll('.media-filter').forEach(function(b){b.classList.remove('active');});
+  el.classList.add('active');
+  document.querySelectorAll('.media-tile').forEach(function(t){
+    var ok = f==='all' || t.getAttribute('data-kind')===f || (f==='paid' && t.getAttribute('data-paid')==='1');
+    t.style.display = ok?'':'none';
+  });
+}
+
+/* Black Friday: aparece 3s depois que o combo entra 40% na tela */
+(function(){
+  var alvo=document.getElementById('vip-combo'), box=document.getElementById('blackCollapse'), timer=null, mostrado=false;
+  var io=new IntersectionObserver(function(en){
+    en.forEach(function(e){
+      if(e.isIntersecting){
+        if(!timer) timer=setTimeout(function(){ if(mostrado) return; mostrado=true; box.setAttribute('data-open','true'); box.removeAttribute('inert'); io.disconnect(); },3000);
+      } else if(timer){ clearTimeout(timer); timer=null; }
+    });
+  },{threshold:0.4});
+  if(alvo) io.observe(alvo);
+  var left=30*60;
+  setInterval(function(){ left=Math.max(0,left-1); var el=document.getElementById('blackTimer'); if(el) el.textContent=String(Math.floor(left/3600)).padStart(2,'0')+':'+String(Math.floor(left/60)%60).padStart(2,'0')+':'+String(left%60).padStart(2,'0'); },1000);
+  var fim=new Date(Date.now()+24*3600*1000).toLocaleDateString('pt-BR');
+  var nota=document.getElementById('blackNote'); if(nota) nota.textContent='Super Combo VIP por R$ 39,90. Oferta válida até '+fim+'.';
+})();
+
+/* ===== checkout ===== */
+function abrirCheckout(plano){
+  var p=PLANOS[plano]; if(!p) return;
+  document.getElementById('chkPreco').textContent=brl(p.preco);
+  document.getElementById('chkPlano').textContent=p.label;
+  document.getElementById('chkForm').style.display='';
+  document.getElementById('chkPago').style.display='none';
+  document.getElementById('checkoutOverlay').classList.add('show');
+  gerarPix(plano);
+}
+function fecharCheckout(){
+  document.getElementById('checkoutOverlay').classList.remove('show');
+  if(checkIv){ clearInterval(checkIv); checkIv=null; }
+}
+function copiarPix(){
+  var inp=document.getElementById('chkPixCode');
+  if(!inp.value || inp.value==='Gerando seu Pix…') return;
+  var ok=function(){ var b=inp.nextElementSibling; b.textContent='Copiado!'; setTimeout(function(){ b.textContent='Copiar Pix'; },2000); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(inp.value).then(ok).catch(function(){ inp.select(); try{document.execCommand('copy');ok();}catch(e){} }); }
+  else { inp.select(); try{document.execCommand('copy');ok();}catch(e){} }
+}
+async function gerarPix(plano){
+  var p=PLANOS[plano];
+  var status=document.getElementById('chkStatus');
+  var inp=document.getElementById('chkPixCode');
+  inp.value='Gerando seu Pix…';
+  status.textContent='Aguardando confirmação do pagamento';
+  txAtual='sub_'+Date.now();
+  var code='';
+  try{
+    var r=await fetch('pix.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:p.preco,description:'Gabizinha Costa — '+p.label,external_id:txAtual})});
+    if(r.ok){ var d=await r.json(); if(d.pix_copia_cola){ code=d.pix_copia_cola; txAtual=d.transaction_id||txAtual; } }
+  }catch(e){}
+  if(!code){ status.textContent='Não foi possível gerar o Pix agora. Tente novamente.'; return; }
+  inp.value=code;
+  renderizarQRCode('chkQr',code);
+  if(checkIv) clearInterval(checkIv);
+  checkIv=setInterval(async function(){
+    try{
+      var r=await fetch('check-pix.php?id='+encodeURIComponent(txAtual));
+      if(r.ok){ var d=await r.json(); if(d.status==='paid'){ clearInterval(checkIv); checkIv=null; document.getElementById('chkForm').style.display='none'; document.getElementById('chkPago').style.display=''; } }
+    }catch(e){}
+  },5000);
+}
+function consultarAgora(){ if(checkIv) return; gerarCheck(); }
+function gerarCheck(){
+  checkIv=setInterval(async function(){
+    try{
+      var r=await fetch('check-pix.php?id='+encodeURIComponent(txAtual));
+      if(r.ok){ var d=await r.json(); if(d.status==='paid'){ clearInterval(checkIv); checkIv=null; document.getElementById('chkForm').style.display='none'; document.getElementById('chkPago').style.display=''; } }
+    }catch(e){}
+  },2000);
+}
+</script>
+<script src="js/qrcode.min.js"></script>
+<script src="js/funnel-core.js"></script>
+
+</div></body></html>
