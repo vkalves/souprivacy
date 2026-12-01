@@ -72,6 +72,7 @@ button{font-family:inherit}
 .plan-name{display:flex;align-items:center;gap:8px;min-width:0}
 .plan-name-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plan-18{width:20px;height:20px;flex:0 0 auto;display:block}
+.plan-call{height:20px;width:auto;flex:0 0 auto;display:block}
 .plan-btn[onclick*="mensal"]{animation:plan-size-pulse 1.1s ease-in-out 2s 1}
 .plan-btn[onclick*="trimestral"]{animation:plan-size-pulse 1.1s ease-in-out 4s 1}
 .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.1s ease-in-out 4.5s 1}
@@ -252,7 +253,7 @@ Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço víde
     <div class="promo-header">
       <p class="section-label">Assinaturas Especiais</p>
     </div>
-    <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span>VIP + Chamada de Vídeo</span><span>R$ 45,00</span></button>
+    <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span class="plan-name"><img class="plan-call" src="images/chamada.png" alt="Chamada de vídeo"><span class="plan-name-text">VIP + Chamada de Vídeo</span></span><span>R$ 45,00</span></button>
     <button class="plan-btn" type="button" onclick="abrirCheckout('semestral')"><span>Meu WhatsApp Pessoal</span><span>R$ 80,00</span></button>
   </div>
 </section>
