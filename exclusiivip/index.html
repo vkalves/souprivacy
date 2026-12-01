@@ -74,10 +74,6 @@ button{font-family:inherit}
 .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.1s ease-in-out 4.5s 1}
 @keyframes plan-size-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 .promo-header{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--text-gray);font-size:13px;font-weight:700}
-.promo-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s cubic-bezier(.4,0,.2,1),opacity .22s ease}
-.promo-collapse[data-open="true"]{grid-template-rows:1fr;opacity:1}
-.promo-collapse-inner{overflow:hidden;min-height:0;transform:translateY(-8px);transition:transform .35s cubic-bezier(.4,0,.2,1)}
-.promo-collapse[data-open="true"] .promo-collapse-inner{transform:none}
 
 /* tabs */
 .tabs-nav{display:flex;border:1px solid var(--border);border-radius:12px;background:#fff;margin-bottom:15px;overflow:hidden}
@@ -218,7 +214,7 @@ button{font-family:inherit}
   .checkout-price{font-size:30px}
 }
 @media (prefers-reduced-motion:reduce){
-  .promo-collapse,.promo-collapse-inner,.black-collapse,.black-collapse-inner{transition:none}
+  .black-collapse,.black-collapse-inner{transition:none}
 }
 </style>
 </head>
@@ -253,12 +249,8 @@ Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço víde
     <div class="promo-header">
       <p class="section-label">Assinaturas Especiais</p>
     </div>
-    <div class="promo-collapse" data-open="true" id="promoCollapse">
-      <div class="promo-collapse-inner">
-        <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span>VIP + Chamada de Vídeo</span><span>R$ 45,00</span></button>
-        <button class="plan-btn" type="button" onclick="abrirCheckout('semestral')"><span>Meu WhatsApp Pessoal</span><span>R$ 80,00</span></button>
-      </div>
-    </div>
+    <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span>VIP + Chamada de Vídeo</span><span>R$ 45,00</span></button>
+    <button class="plan-btn" type="button" onclick="abrirCheckout('semestral')"><span>Meu WhatsApp Pessoal</span><span>R$ 80,00</span></button>
   </div>
 </section>
 
