@@ -134,6 +134,7 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .media-tile::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,14,9,.18) 0%,rgba(23,14,9,.34) 100%)}
 .media-lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center}
 .media-lock svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.media-duration{position:absolute;bottom:6px;right:6px;z-index:1;background:rgba(64,64,64,.7);color:#fff;font-size:.65rem;font-weight:700;padding:2px 5px;border-radius:4px;line-height:1.4}
 .media-feed{position:relative}
 .media-unlock{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:flex-end;justify-content:center;padding:96px 16px 22px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.7) 48%,rgba(255,255,255,.96) 82%,#fff 100%);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 62%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 62%);pointer-events:none}
 .media-unlock .unlock-btn{pointer-events:auto}
@@ -524,11 +525,12 @@ function trocarAba(aba){
 
 /* grade de mídias (18 blocos, como no original) */
 (function(){
+  var dur=['0:42','1:15','2:04','0:38','1:55','3:10','0:52','1:30','1:45'];
   var lockSvg='<span class="media-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>';
   var grid=document.getElementById('media-grid'), html='';
   for(var i=0;i<18;i++){
     var ehVideo=i%2===1;
-    html+='<div class="media-tile" data-kind="'+(ehVideo?'videos':'photos')+'" role="img" aria-label="'+(ehVideo?'Vídeo':'Foto')+' bloqueado '+(i+1)+'">'+lockSvg+'</div>';
+    html+='<div class="media-tile" data-kind="'+(ehVideo?'videos':'photos')+'" role="img" aria-label="'+(ehVideo?'Vídeo':'Foto')+' bloqueado '+(i+1)+'">'+lockSvg+(ehVideo?'<span class="media-duration">▶ '+dur[Math.floor(i/2)]+'</span>':'')+'</div>';
   }
   grid.innerHTML=html;
 })();
