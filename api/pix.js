@@ -6,7 +6,8 @@ const DEFAULT_API_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d
 const PLAN_PRICES = {
   mensal: 25.00,
   trimestral: 45.00,
-  semestral: 80.00
+  semestral: 80.00,
+  extra12: 12.00
 };
 
 // Cache em memória (best-effort na instância warm da Vercel)

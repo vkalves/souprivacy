@@ -255,8 +255,25 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .age-btn-enter:active{transform:translateY(1px)}
 .age-btn-exit{width:100%;height:44px;margin-top:10px;border-radius:999px;background:#f8fafc;border:1px solid #e5e7eb;color:#6b7280;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s ease,color .15s ease}
 .age-btn-exit:hover{background:#f1f5f9;color:#374151}
+/* Passo 3: Pós-pagamento (escolha de entrega) */
+.chk-delivery-head{text-align:center;margin-bottom:14px}
+.chk-delivery-badge{width:44px;height:44px;border-radius:50%;background:#ecfdf5;color:#10b981;display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px}
+.chk-delivery-badge svg{width:24px;height:24px}
+.chk-delivery-title{font-size:17px;font-weight:750;color:var(--chk-ink);margin:0 0 4px}
+.chk-delivery-sub{font-size:13px;color:var(--chk-muted);margin:0}
+.chk-delivery-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.chk-delivery-card{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border-radius:14px;background:#fff;border:1.5px solid #e2e8f0;cursor:pointer;text-align:left;transition:background .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent}
+.chk-delivery-card.active{background:var(--chk-accent-soft);border-color:var(--chk-accent)}
+.chk-delivery-card.active .checkout-radio{border-color:var(--chk-accent)}
+.chk-delivery-card.active .checkout-radio::after{opacity:1;transform:scale(1)}
+.chk-delivery-left{display:flex;align-items:center;gap:10px;min-width:0}
+.chk-delivery-name{font-size:14px;font-weight:700;color:var(--chk-ink)}
+.chk-delivery-desc{font-size:11.5px;color:var(--chk-muted);margin-top:1px}
+.chk-delivery-input-wrap{margin-bottom:12px}
+.chk-delivery-input{width:100%;height:44px;border-radius:12px;border:1.5px solid var(--chk-accent-border);background:#fff;padding:0 14px;font-size:14px;color:var(--chk-ink);outline:none;transition:border-color .15s ease}
+.chk-delivery-input:focus{border-color:var(--chk-accent)}
 @media (prefers-reduced-motion:reduce){
-  .black-collapse,.black-collapse-inner,.checkout-overlay,.checkout-sheet,.age-overlay,.age-card{transition:none;animation:none}
+  .checkout-overlay,.checkout-sheet,.age-overlay,.age-card{transition:none;animation:none}
 }
 </style>
 </head>
@@ -524,14 +541,57 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
         <button class="checkout-back-btn" type="button" onclick="voltarResumo()">Voltar</button>
       </div>
 
-      <!-- Passo 3: Pagamento confirmado -->
+      <!-- Passo 3: Pós-pagamento — Escolha de entrega -->
       <div id="chkPago" style="display:none">
-        <div class="checkout-confirmed">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.8 10A10 10 0 1 1 17 3.34"></path><path d="m9 11 3 3L22 4"></path></svg>
-          <h2>Pagamento confirmado</h2>
-          <p>Tudo certo! Seu acesso está liberado.</p>
-          <button class="checkout-cta" type="button" onclick="fecharCheckout()">Continuar</button>
+        <div class="chk-delivery-head">
+          <span class="chk-delivery-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+          </span>
+          <h2 class="chk-delivery-title">Pagamento confirmado!</h2>
+          <p class="chk-delivery-sub">Escolha onde deseja receber os conteúdos:</p>
         </div>
+
+        <div class="chk-delivery-list" role="radiogroup" aria-label="Forma de recebimento">
+          <button type="button" class="chk-delivery-card active" data-delivery="whatsapp" role="radio" aria-checked="true" onclick="selecionarEntrega('whatsapp')">
+            <span class="chk-delivery-left">
+              <span class="checkout-radio" aria-hidden="true"></span>
+              <span>
+                <span class="chk-delivery-name">WhatsApp</span>
+                <span class="chk-delivery-desc" style="display:block">Receber acesso pelo seu número</span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="chk-delivery-card" data-delivery="email" role="radio" aria-checked="false" onclick="selecionarEntrega('email')">
+            <span class="chk-delivery-left">
+              <span class="checkout-radio" aria-hidden="true"></span>
+              <span>
+                <span class="chk-delivery-name">E-mail</span>
+                <span class="chk-delivery-desc" style="display:block">Receber link de acesso por e-mail</span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="chk-delivery-card" data-delivery="site" role="radio" aria-checked="false" onclick="selecionarEntrega('site')">
+            <span class="chk-delivery-left">
+              <span class="checkout-radio" aria-hidden="true"></span>
+              <span>
+                <span class="chk-delivery-name">Dentro do próprio site</span>
+                <span class="chk-delivery-desc" style="display:block">Acessar diretamente por aqui</span>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div class="chk-delivery-input-wrap" id="chkWrapWhatsapp">
+          <input class="chk-delivery-input" id="chkInputWhatsapp" type="tel" inputmode="tel" placeholder="Digite seu WhatsApp com DDD (ex: 11 99999-9999)">
+        </div>
+        <div class="chk-delivery-input-wrap" id="chkWrapEmail" style="display:none">
+          <input class="chk-delivery-input" id="chkInputEmail" type="email" inputmode="email" placeholder="Digite seu melhor e-mail">
+        </div>
+
+        <p class="checkout-error-msg" id="chkDeliveryError"></p>
+        <button class="checkout-cta" id="chkDeliveryBtn" type="button" onclick="avancarPosPagamento()">Continuar</button>
       </div>
     </div>
   </div>
@@ -714,10 +774,93 @@ function selecionarPlanoCheckout(plano){
   document.getElementById('chkPixPreco').textContent = brl(p.preco);
 }
 
+var etapaPagamento = 'plano';
+var entregaEscolhida = 'whatsapp';
+
+function selecionarEntrega(tipo){
+  entregaEscolhida = tipo;
+  document.querySelectorAll('.chk-delivery-card[data-delivery]').forEach(function(card){
+    var ativo = card.getAttribute('data-delivery') === tipo;
+    card.classList.toggle('active', ativo);
+    card.setAttribute('aria-checked', ativo ? 'true' : 'false');
+  });
+  document.getElementById('chkWrapWhatsapp').style.display = tipo === 'whatsapp' ? '' : 'none';
+  document.getElementById('chkWrapEmail').style.display = tipo === 'email' ? '' : 'none';
+  var errEl = document.getElementById('chkDeliveryError');
+  if(errEl){ errEl.style.display = 'none'; errEl.textContent = ''; }
+}
+
+async function avancarPosPagamento(){
+  var errEl = document.getElementById('chkDeliveryError');
+  errEl.style.display = 'none'; errEl.textContent = '';
+  var contato = '';
+  if(entregaEscolhida === 'whatsapp'){
+    contato = (document.getElementById('chkInputWhatsapp').value || '').trim();
+    if(contato.replace(/\D/g, '').length < 10){
+      errEl.textContent = 'Informe um número de WhatsApp válido com DDD.';
+      errEl.style.display = 'block';
+      return;
+    }
+  } else if(entregaEscolhida === 'email'){
+    contato = (document.getElementById('chkInputEmail').value || '').trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contato)){
+      errEl.textContent = 'Informe um endereço de e-mail válido.';
+      errEl.style.display = 'block';
+      return;
+    }
+  }
+
+  var btn = document.getElementById('chkDeliveryBtn');
+  btn.disabled = true;
+  btn.textContent = 'GERANDO PIX...';
+  etapaPagamento = 'extra12';
+  txAtual = 'ext_' + Date.now();
+  var code = '', errMsg = '';
+  try{
+    var r = await fetch('/api/pix', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: 12.00,
+        plano: 'extra12',
+        description: 'Gabizinha Costa — Etapa Final (' + entregaEscolhida + ')',
+        external_id: txAtual
+      })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.ok && (d.pix_copia_cola || d.qr_code)){
+      code = d.pix_copia_cola || d.qr_code;
+      txAtual = d.transaction_id || d.paymentId || txAtual;
+    } else {
+      errMsg = d.error || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    }
+  } catch(e){
+    errMsg = 'Erro de conexão ao gerar o Pix. Tente novamente.';
+  }
+  btn.disabled = false;
+  btn.textContent = 'Continuar';
+  if(!code){
+    errEl.textContent = errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  document.getElementById('chkPixPlano').textContent = 'Liberação de Acesso';
+  document.getElementById('chkPixPreco').textContent = brl(12.00);
+  document.getElementById('chkPago').style.display = 'none';
+  document.getElementById('chkForm').style.display = '';
+  document.getElementById('chkPixCode').value = code;
+  document.getElementById('chkStatusText').textContent = 'Aguardando confirmação do pagamento';
+  renderizarQRCode('chkQr', code);
+  iniciarPollingStatus(5000);
+}
+
 function abrirCheckout(plano){
   var p=PLANOS[plano]; if(!p) return;
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  etapaPagamento = 'plano';
   selecionarPlanoCheckout(plano);
+  selecionarEntrega('whatsapp');
   var idEl=document.querySelector('.checkout-identity');
   if(idEl) idEl.style.display='';
   document.getElementById('chkStepSummary').style.display='';
@@ -738,9 +881,13 @@ function fecharCheckout(){
 }
 function voltarResumo(){
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  document.getElementById('chkForm').style.display='none';
+  if(etapaPagamento === 'extra12'){
+    document.getElementById('chkPago').style.display='';
+    return;
+  }
   var idEl=document.querySelector('.checkout-identity');
   if(idEl) idEl.style.display='';
-  document.getElementById('chkForm').style.display='none';
   document.getElementById('chkStepSummary').style.display='';
 }
 document.addEventListener('keydown', function(e){
@@ -755,6 +902,7 @@ function copiarPix(){
 }
 async function iniciarPagamentoPix(){
   var p=PLANOS[planoAtual]; if(!p) return;
+  etapaPagamento = 'plano';
   var btn=document.getElementById('chkFinalizarBtn');
   var btnTxt=document.getElementById('chkFinalizarTxt');
   var errEl=document.getElementById('chkErrorMsg');
@@ -795,6 +943,8 @@ async function iniciarPagamentoPix(){
   if(idEl) idEl.style.display='none';
   document.getElementById('chkStepSummary').style.display='none';
   document.getElementById('chkForm').style.display='';
+  document.getElementById('chkPixPlano').textContent=p.label;
+  document.getElementById('chkPixPreco').textContent=brl(p.preco);
   document.getElementById('chkPixCode').value=code;
   document.getElementById('chkStatusText').textContent='Aguardando confirmação do pagamento';
   renderizarQRCode('chkQr',code);
@@ -811,6 +961,10 @@ async function verificarStatusPix(){
       var d=await r.json();
       if(d.status==='paid'){
         if(checkIv){ clearInterval(checkIv); checkIv=null; }
+        if(etapaPagamento === 'extra12'){
+          window.location.href = 'https://www.souprivacy.com';
+          return true;
+        }
         document.getElementById('chkForm').style.display='none';
         document.getElementById('chkPago').style.display='';
         return true;
