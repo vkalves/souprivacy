@@ -703,11 +703,31 @@ function trocarAba(aba){
 /* grade de mídias (18 blocos, como no original) */
 (function(){
   var dur=['0:42','1:15','2:04','0:38','1:55','3:10','0:52','1:30','1:45'];
+  var imgs=[
+    'images/media1.jpg',
+    'images/media2.png',
+    'images/media3.jpeg',
+    'images/media4.jpg',
+    'images/media5.png',
+    'images/media6.png',
+    'images/media7.png',
+    'images/media8.jpeg',
+    'images/media9.jpeg',
+    'images/media10.png',
+    'images/media11.jpg',
+    'images/media12.jpg',
+    'images/media13.jpg',
+    'images/media14.png',
+    'images/media15.png',
+    'images/media16.png',
+    'images/media17.png',
+    'images/media18.png'
+  ];
   var lockSvg='<span class="media-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>';
   var grid=document.getElementById('media-grid'), html='';
   for(var i=0;i<18;i++){
     var ehVideo=i%2===1;
-    html+='<div class="media-tile" data-kind="'+(ehVideo?'videos':'photos')+'" role="img" aria-label="'+(ehVideo?'Vídeo':'Foto')+' bloqueado '+(i+1)+'">'+lockSvg+(ehVideo?'<span class="media-duration">▶ '+dur[Math.floor(i/2)]+'</span>':'')+'</div>';
+    html+='<div class="media-tile" style="background-image:url(\''+imgs[i%imgs.length]+'\')" data-kind="'+(ehVideo?'videos':'photos')+'" role="img" aria-label="'+(ehVideo?'Vídeo':'Foto')+' bloqueado '+(i+1)+'">'+lockSvg+(ehVideo?'<span class="media-duration">▶ '+dur[Math.floor(i/2)]+'</span>':'')+'</div>';
   }
   grid.innerHTML=html;
 })();
