@@ -83,6 +83,14 @@
 
   // ---------- Inicialização ----------
   async function init() {
+    $('btnGoogleLogin').addEventListener('click', loginWithGoogle);
+    $('btnLogout').addEventListener('click', logout);
+    $('btnPendingLogout').addEventListener('click', logout);
+    $('btnMobileLogout').addEventListener('click', logout);
+    if ($('btnDemoMode')) {
+      $('btnDemoMode').addEventListener('click', bootDemoMode);
+    }
+
     try {
       const cfgRes = await fetch('/api/config');
       const cfg = await cfgRes.json();
@@ -96,11 +104,6 @@
       $('setupWarning').classList.remove('hidden');
       return;
     }
-
-    $('btnGoogleLogin').addEventListener('click', loginWithGoogle);
-    $('btnLogout').addEventListener('click', logout);
-    $('btnPendingLogout').addEventListener('click', logout);
-    $('btnMobileLogout').addEventListener('click', logout);
 
     const { data } = await sb.auth.getSession();
     session = data?.session || null;
@@ -116,6 +119,72 @@
     } else {
       showAuthScreen();
     }
+  }
+
+  function bootDemoMode() {
+    profile = {
+      id: 'demo-admin',
+      email: 'valdickalves19@gmail.com',
+      full_name: 'Admin (Demo)',
+      role: 'admin',
+      status: 'approved'
+    };
+    mySites = [{
+      id: 'demo-site-1',
+      user_id: 'demo-admin',
+      slug: 'gabizinha',
+      is_published: true,
+      config: defaultSiteConfig()
+    }];
+    myEvents = [
+      { id: 1, site_id: 'demo-site-1', event_type: 'pageview', created_at: new Date().toISOString() },
+      { id: 2, site_id: 'demo-site-1', event_type: 'click', plan_key: 'mensal', created_at: new Date().toISOString() },
+      { id: 3, site_id: 'demo-site-1', event_type: 'pix_generated', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() },
+      { id: 4, site_id: 'demo-site-1', event_type: 'pix_paid', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() }
+    ];
+
+    $('authScreen').classList.add('hidden');
+    $('pendingScreen').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+    $('userName').textContent = profile.full_name;
+    $('userEmail').textContent = profile.email;
+    $('navAdminBtn').classList.remove('hidden');
+
+    setupNavigation();
+    setupBuilderEvents();
+    setupGatewayEvents();
+    setupMetricsEvents();
+
+    renderDashboardSites();
+    populateSiteSelectors();
+    loadSiteIntoEditor(mySites[0]);
+    renderMetrics();
+    $('gwWebhookUrl').value = `${window.location.origin}/api/webhook`;
+
+    $('admTotalUsers').textContent = '3';
+    $('admPendingUsers').textContent = '1';
+    $('admApprovedUsers').textContent = '2';
+    $('pendingCountBadge').textContent = '1';
+    $('pendingCountBadge').classList.remove('hidden');
+    $('adminUsersBody').innerHTML = `
+      <tr>
+        <td><strong>Valdick Alves</strong></td>
+        <td>valdickalves19@gmail.com</td>
+        <td><span class="status-pill approved" style="margin:0;padding:3px 9px;font-size:11.5px">Aprovado</span></td>
+        <td>1</td><td>18</td><td>6</td><td>3</td><td><strong>R$ 95,00</strong></td>
+        <td>-</td>
+      </tr>
+      <tr>
+        <td><strong>Usuário Exemplo</strong></td>
+        <td>exemplo@gmail.com</td>
+        <td><span class="status-pill pending" style="margin:0;padding:3px 9px;font-size:11.5px">Pendente</span></td>
+        <td>0</td><td>0</td><td>0</td><td>0</td><td><strong>R$ 0,00</strong></td>
+        <td style="display:flex;gap:6px">
+          <button class="btn btn-success btn-sm" type="button" onclick="alert('Conecte o Supabase para aprovar usuários reais.')">Aprovar</button>
+          <button class="btn btn-danger btn-sm" type="button" onclick="alert('Conecte o Supabase para recusar usuários reais.')">Recusar</button>
+        </td>
+      </tr>`;
+    toast('Modo Demonstração ativo (conecte o Supabase para salvar dados reais).');
   }
 
   async function loginWithGoogle() {

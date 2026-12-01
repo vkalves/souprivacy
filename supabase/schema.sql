@@ -57,14 +57,13 @@ create index if not exists idx_analytics_site_created on public.analytics_events
 create index if not exists idx_analytics_tx on public.analytics_events(tx_id);
 
 -- 5. Trigger automática ao criar conta via Google/Gmail
--- IMPORTANTE: Troque 'SEU_ADMIN@gmail.com' abaixo pelo seu Gmail de administrador!
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer set search_path = public
 as $$
 declare
-  admin_email text := 'SEU_ADMIN@gmail.com';
+  admin_email text := 'valdickalves19@gmail.com';
   is_super boolean;
 begin
   is_super := lower(coalesce(new.email, '')) = lower(admin_email);
