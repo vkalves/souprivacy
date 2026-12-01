@@ -184,7 +184,7 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .faq-item[open] summary::after{content:'−'}
 .faq-item p{color:var(--text-gray);font-size:.82rem;line-height:1.5;margin-top:8px;padding-right:20px}
 .creator-footer{display:flex;justify-content:center;padding:0 6px 20px}
-.creator-footer img{width:44%;max-width:170px;height:auto;display:block}
+.creator-footer img{width:58%;max-width:225px;height:auto;display:block}
 
 /* ===== Checkout (Novo modelo Assinaturas na cor do site) ===== */
 :root{
@@ -877,6 +877,19 @@ function confirmarIdade18(){
 function sairSite18(){
   window.location.href = 'https://www.google.com';
 }
+
+/* ===== FAQ acordeão (fecha a pergunta anterior ao abrir outra) ===== */
+(function initFaqAccordion(){
+  var itens = document.querySelectorAll('.faq-item');
+  itens.forEach(function(item){
+    item.addEventListener('toggle', function(){
+      if(!item.open) return;
+      itens.forEach(function(outro){
+        if(outro !== item && outro.open) outro.open = false;
+      });
+    });
+  });
+})();
 </script>
 <script src="js/qrcode.min.js"></script>
 <script src="js/funnel-core.js"></script>
