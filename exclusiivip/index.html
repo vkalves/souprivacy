@@ -219,20 +219,23 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .checkout-identity-name{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:16px;font-weight:700;color:var(--chk-ink);line-height:1.2}
 .checkout-identity-name .badge{width:15px;height:15px;fill:var(--verified-blue)}
 .checkout-username{margin:2px 0 0;color:var(--chk-muted);font-size:12.5px}
-.checkout-plans-list{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
-.checkout-option-card{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 13px;border-radius:12px;background:#fff;border:1px solid var(--chk-border);cursor:pointer;text-align:left;transition:background .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent}
-.checkout-option-card.active{background:var(--chk-accent-soft);border:1.5px solid var(--chk-accent)}
+.checkout-plans-heading{font-size:12px;font-weight:700;color:#374151;margin:0 0 8px 2px;letter-spacing:.01em}
+.checkout-plans-list{display:flex;flex-direction:column;gap:8px;margin-bottom:13px}
+.checkout-option-card{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border-radius:14px;background:#fff;border:1.5px solid #e2e8f0;cursor:pointer;text-align:left;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease;-webkit-tap-highlight-color:transparent}
+.checkout-option-card:active{transform:scale(.99)}
+.checkout-option-card.active{background:linear-gradient(135deg,#fff6ef 0%,#ffebd9 100%);border:2px solid var(--chk-accent);box-shadow:0 4px 14px rgba(244,124,43,.18)}
 .checkout-option-left{display:flex;align-items:center;gap:10px;min-width:0}
-.checkout-radio{width:18px;height:18px;border-radius:50%;border:1.5px solid #d1d5db;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:border-color .15s ease}
-.checkout-radio::after{content:'';width:9px;height:9px;border-radius:50%;background:var(--chk-accent);opacity:0;transform:scale(.5);transition:opacity .15s ease,transform .15s ease}
+.checkout-radio{width:19px;height:19px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;transition:border-color .15s ease}
+.checkout-radio::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--chk-accent);opacity:0;transform:scale(.5);transition:opacity .15s ease,transform .15s ease}
 .checkout-option-card.active .checkout-radio{border-color:var(--chk-accent)}
 .checkout-option-card.active .checkout-radio::after{opacity:1;transform:scale(1)}
-.checkout-plan-label{font-size:13.5px;font-weight:600;color:var(--chk-ink);display:flex;align-items:center;gap:7px;min-width:0}
-.checkout-option-card.active .checkout-plan-label{font-weight:700}
+.checkout-plan-label{font-size:14px;font-weight:600;color:var(--chk-ink);display:flex;align-items:center;gap:7px;min-width:0}
+.checkout-option-card.active .checkout-plan-label{font-weight:750;color:#111827}
 .checkout-plan-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.checkout-plan-emoji{width:18px;height:18px;object-fit:contain;flex:0 0 auto;display:block}
+.checkout-plan-emoji{width:19px;height:19px;object-fit:contain;flex:0 0 auto;display:block}
 .checkout-plan-emoji-call{filter:brightness(0)}
-.checkout-plan-price{font-size:14px;font-weight:700;color:var(--chk-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.checkout-plan-price{font-size:14.5px;font-weight:700;color:var(--chk-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.checkout-option-card.active .checkout-plan-price{color:#d95d0f;font-weight:800}
 .checkout-pay-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border-radius:12px;background:#f8fafc;border:1px solid #eef0f3;margin-bottom:12px}
 .checkout-pay-left{display:flex;align-items:center;gap:10px;min-width:0}
 .checkout-pix-icon-box{width:28px;height:28px;border-radius:7px;background:#fff;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
