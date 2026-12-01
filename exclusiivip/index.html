@@ -447,6 +447,29 @@ function gerarCheck(){
     }catch(e){}
   },2000);
 }
+
+/* Pulso único e sutil nos planos: mensal aos 2s, VIP aos 4s, WhatsApp aos 4,5s. */
+(function(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  function pulso(el,atraso){
+    if(!el) return;
+    setTimeout(function(){
+      if(!el.animate) return;
+      el.animate([
+        {transform:'scale(1)',boxShadow:'0 4px 12px rgba(191,98,20,.20)'},
+        {transform:'scale(1.018)',boxShadow:'0 10px 26px rgba(214,109,15,.32)',offset:.45},
+        {transform:'scale(1)',boxShadow:'0 4px 12px rgba(191,98,20,.20)'}
+      ],{duration:700,easing:'cubic-bezier(.33,0,.2,1)',iterations:1});
+    },atraso);
+  }
+  function agendar(){
+    pulso(document.querySelector('.plan-btn[onclick*="mensal"]'),2000);
+    pulso(document.querySelector('.plan-btn[onclick*="trimestral"]'),4000);
+    pulso(document.querySelector('.plan-btn[onclick*="semestral"]'),4500);
+  }
+  if(document.readyState==='complete') agendar();
+  else window.addEventListener('load',agendar,{once:true});
+})();
 </script>
 <script src="js/qrcode.min.js"></script>
 <script src="js/funnel-core.js"></script>
