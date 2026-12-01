@@ -476,15 +476,7 @@ function irParaPlanos(){
   var alvo=document.getElementById('planos');
   if(!alvo) return;
   window.planosGateBypass=true;
-  var done=false;
-  function iniciar(){
-    if(done) return;
-    done=true;
-    window.removeEventListener('scrollend', iniciar);
-    pulsarPlanos();
-  }
-  window.addEventListener('scrollend', iniciar, {once:true});
-  setTimeout(iniciar, 900);
+  pulsarPlanos();
   alvo.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
