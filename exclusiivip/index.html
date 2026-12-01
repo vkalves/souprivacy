@@ -121,6 +121,13 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .left-actions{display:flex;gap:20px;align-items:center}
 .left-actions svg{width:22px;height:22px}
 .bookmark svg{width:22px;height:22px}
+.action-btn{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.action-btn svg{width:22px;height:22px;display:block}
+.action-count{font-size:.82rem;font-weight:600;color:#919191;font-variant-numeric:tabular-nums}
+.action-btn.shake{animation:action-shake .3s ease-in-out}
+@keyframes action-shake{0%,100%{transform:translateX(0) rotate(0)}20%{transform:translateX(-3px) rotate(-6deg)}40%{transform:translateX(3px) rotate(6deg)}60%{transform:translateX(-2px) rotate(-4deg)}80%{transform:translateX(2px) rotate(4deg)}}
+.action-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);z-index:80;background:rgba(32,28,26,.94);color:#fff;font-size:.8rem;font-weight:600;line-height:1;padding:11px 18px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;white-space:nowrap}
+.action-toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* grade de mídias */
 .media-gallery{background:#fff;border:1px solid var(--border);border-radius:15px;overflow:hidden;margin-bottom:20px}
@@ -302,10 +309,15 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
     </div>
     <div class="post-actions">
       <div class="left-actions">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        <button class="action-btn" type="button" aria-label="Curtir" onclick="interagirPost(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+          <span class="action-count">557</span>
+        </button>
+        <button class="action-btn" type="button" aria-label="Comentar" onclick="interagirPost(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        </button>
       </div>
-      <span class="bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></span>
+      <button class="action-btn bookmark" type="button" aria-label="Salvar" onclick="interagirPost(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></button>
     </div>
   </article>
   <article class="post">
@@ -329,10 +341,15 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
     </div>
     <div class="post-actions">
       <div class="left-actions">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        <button class="action-btn" type="button" aria-label="Curtir" onclick="interagirPost(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+          <span class="action-count">788</span>
+        </button>
+        <button class="action-btn" type="button" aria-label="Comentar" onclick="interagirPost(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        </button>
       </div>
-      <span class="bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></span>
+      <button class="action-btn bookmark" type="button" aria-label="Salvar" onclick="interagirPost(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></button>
     </div>
   </article>
 </div>
@@ -397,6 +414,8 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
     </div>
   </div>
 </div>
+
+<div class="action-toast" id="actionToast" role="status" aria-live="polite">Para interagir, assine</div>
 
 <script>
 /* ===== planos (preço validado no servidor: pix.php) ===== */
@@ -468,6 +487,30 @@ function irParaPlanos(){
   window.addEventListener('scrollend', iniciar, {once:true});
   setTimeout(iniciar, 900);
   alvo.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+/* ações dos posts: treme o botão e avisa para assinar */
+var toastInteracao=null, tremorTimer=null, toastTimer=null, tremorBtn=null;
+function interagirPost(btn){
+  if(!toastInteracao) toastInteracao=document.getElementById('actionToast');
+  if(!toastInteracao) return;
+  if(tremorTimer){ clearTimeout(tremorTimer); tremorTimer=null; }
+  if(toastTimer){ clearTimeout(toastTimer); toastTimer=null; }
+  if(tremorBtn) tremorBtn.classList.remove('shake');
+  toastInteracao.classList.remove('show');
+  tremorBtn=btn;
+  btn.classList.remove('shake');
+  void btn.offsetWidth;
+  btn.classList.add('shake');
+  tremorTimer=setTimeout(function(){
+    tremorTimer=null;
+    btn.classList.remove('shake');
+    toastInteracao.classList.add('show');
+    toastTimer=setTimeout(function(){
+      toastTimer=null;
+      toastInteracao.classList.remove('show');
+    }, 1000);
+  }, 300);
 }
 
 function brl(v){ return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
