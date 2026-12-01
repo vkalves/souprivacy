@@ -102,7 +102,7 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .post-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}
 .post-more{margin-left:auto;color:var(--text-gray)}
 .feed-media-content{position:relative;width:100%;aspect-ratio:1446/1262;background:#241b16;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
-.unlock-bg{position:absolute;inset:-30px;background:url('images/banner.png') center/cover no-repeat;filter:blur(24px) brightness(.6) saturate(.85);transform:scale(1.12)}
+.unlock-bg{position:absolute;inset:0;background:url('images/post-blur.jpg') center/cover no-repeat}
 .unlock-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,14,9,.28) 0%,rgba(23,14,9,.5) 100%)}
 .unlock-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;max-width:320px}
 .unlock-badge{width:60px;height:60px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;margin-bottom:15px}
@@ -112,6 +112,8 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .unlock-btn svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .unlock-btn:active{transform:translateY(1px)}
 .post-date{color:#b9b9b9;font-weight:400}
+.post-video-badge{position:absolute;right:12px;bottom:12px;z-index:2;display:inline-flex;align-items:center;gap:5px;background:rgba(35,31,29,.78);color:#fff;font-size:.72rem;font-weight:700;padding:5px 9px;border-radius:7px;backdrop-filter:blur(4px)}
+.post-video-badge svg{width:11px;height:11px}
 .bubble-outline{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:37;stroke-linecap:round;stroke-linejoin:round}
 .lock-icon{position:absolute;left:50%;top:45.44%;transform:translate(-50%,-50%);width:5.95cqw;height:auto;fill:none;stroke:var(--lock-ink);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
 .lock-icon .keyhole{stroke-width:3.5}
@@ -297,6 +299,33 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
         <p class="unlock-title">Conteúdo exclusivo para assinantes</p>
         <button class="unlock-btn" type="button" onclick="abrirCheckout('mensal')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>Assinar para desbloquear</button>
       </div>
+    </div>
+    <div class="post-actions">
+      <div class="left-actions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+      </div>
+      <span class="bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></span>
+    </div>
+  </article>
+  <article class="post">
+    <div class="post-user-info">
+      <img class="post-avatar" src="images/perfil.png" alt="">
+      <div>
+        <p class="post-name">Gabizinha Costa <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
+        <p class="post-username">@gabizinhacosta <span class="post-date">· 29 de nov.</span></p>
+      </div>
+      <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
+    </div>
+    <div class="feed-media-content">
+      <div class="unlock-bg" aria-hidden="true"></div>
+      <div class="unlock-overlay" aria-hidden="true"></div>
+      <div class="unlock-content">
+        <span class="unlock-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>
+        <p class="unlock-title">Conteúdo exclusivo para assinantes</p>
+        <button class="unlock-btn" type="button" onclick="abrirCheckout('mensal')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>Assinar para desbloquear</button>
+      </div>
+      <div class="post-video-badge" role="img" aria-label="Vídeo de 42 segundos"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>0:42</div>
     </div>
     <div class="post-actions">
       <div class="left-actions">
