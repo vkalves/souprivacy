@@ -81,9 +81,37 @@
     };
   }
 
+  let authMode = 'login'; // 'login' | 'signup'
+
+  function setAuthFeedback(msg, isError) {
+    const el = $('authFeedback');
+    if (!el) return;
+    if (!msg) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    el.style.background = isError ? '#fef2f2' : '#ecfdf5';
+    el.style.color = isError ? '#b91c1c' : '#047857';
+    el.style.border = isError ? '1px solid #fecaca' : '1px solid #a7f3d0';
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    $('tabLoginMode').classList.toggle('active', mode === 'login');
+    $('tabSignupMode').classList.toggle('active', mode === 'signup');
+    $('authNameWrap').classList.toggle('hidden', mode !== 'signup');
+    $('btnAuthSubmit').textContent = mode === 'signup' ? 'Criar conta e enviar link' : 'Entrar';
+    setAuthFeedback('');
+  }
+
   // ---------- Inicialização ----------
   async function init() {
-    $('btnGoogleLogin').addEventListener('click', loginWithGoogle);
+    $('tabLoginMode').addEventListener('click', () => setAuthMode('login'));
+    $('tabSignupMode').addEventListener('click', () => setAuthMode('signup'));
+    $('authForm').addEventListener('submit', handleEmailAuthSubmit);
+    $('btnMagicLink').addEventListener('click', sendMagicLink);
     $('btnLogout').addEventListener('click', logout);
     $('btnPendingLogout').addEventListener('click', logout);
     $('btnMobileLogout').addEventListener('click', logout);
@@ -96,7 +124,8 @@
       const cfg = await cfgRes.json();
       if (!cfg.configured || !cfg.supabaseUrl || !cfg.supabaseAnonKey) {
         $('setupWarning').classList.remove('hidden');
-        $('btnGoogleLogin').disabled = true;
+        $('btnAuthSubmit').disabled = true;
+        $('btnMagicLink').disabled = true;
         return;
       }
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
@@ -118,6 +147,69 @@
       await loadProfileAndBoot();
     } else {
       showAuthScreen();
+    }
+  }
+
+  async function handleEmailAuthSubmit(e) {
+    e.preventDefault();
+    if (!sb) return;
+    setAuthFeedback('');
+
+    const email = $('authEmail').value.trim();
+    const password = $('authPassword').value;
+    const fullName = $('authName').value.trim();
+    const btn = $('btnAuthSubmit');
+    btn.disabled = true;
+
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: window.location.origin + '/admin/',
+            data: { full_name: fullName || email.split('@')[0] }
+          }
+        });
+        if (error) {
+          setAuthFeedback('Erro ao cadastrar: ' + error.message, true);
+        } else if (data?.session) {
+          setAuthFeedback('Conta criada e confirmada!', false);
+        } else {
+          setAuthFeedback(`Link de verificação enviado para ${email}! Abra seu e-mail e clique no link para confirmar.`, false);
+        }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          const msg = error.message.includes('Email not confirmed')
+            ? 'Seu e-mail ainda não foi confirmado. Clique no link enviado para sua caixa de entrada.'
+            : 'E-mail ou senha inválidos.';
+          setAuthFeedback(msg, true);
+        }
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = authMode === 'signup' ? 'Criar conta e enviar link' : 'Entrar';
+    }
+  }
+
+  async function sendMagicLink() {
+    if (!sb) return;
+    const email = $('authEmail').value.trim();
+    if (!email) {
+      setAuthFeedback('Digite seu e-mail acima para receber o link de acesso.', true);
+      $('authEmail').focus();
+      return;
+    }
+    setAuthFeedback('Enviando link de verificação...', false);
+    const { error } = await sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + '/admin/' }
+    });
+    if (error) {
+      setAuthFeedback('Erro ao enviar link: ' + error.message, true);
+    } else {
+      setAuthFeedback(`Link de acesso enviado para ${email}! Verifique sua caixa de entrada.`, false);
     }
   }
 
@@ -176,7 +268,7 @@
       </tr>
       <tr>
         <td><strong>Usuário Exemplo</strong></td>
-        <td>exemplo@gmail.com</td>
+        <td>exemplo@outlook.com</td>
         <td><span class="status-pill pending" style="margin:0;padding:3px 9px;font-size:11.5px">Pendente</span></td>
         <td>0</td><td>0</td><td>0</td><td>0</td><td><strong>R$ 0,00</strong></td>
         <td style="display:flex;gap:6px">
@@ -185,18 +277,6 @@
         </td>
       </tr>`;
     toast('Modo Demonstração ativo (conecte o Supabase para salvar dados reais).');
-  }
-
-  async function loginWithGoogle() {
-    if (!sb) return;
-    const { error } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin + '/admin/',
-        queryParams: { prompt: 'select_account' }
-      }
-    });
-    if (error) toast('Erro ao iniciar login com Google: ' + error.message);
   }
 
   async function logout() {
