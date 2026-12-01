@@ -179,12 +179,16 @@
               <p class="page-sub">Personalize todos os detalhes do modelo e publique no seu link próprio.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <select class="form-select" id="siteSelector" style="width:auto;min-width:190px"></select>
-              <button class="btn btn-secondary" type="button" id="btnNewSite">+ Novo Site</button>
+              <select class="form-select" id="siteSelector" style="width:auto;min-width:170px"></select>
+              <button class="btn btn-secondary" type="button" id="btnNewSite">+ Novo</button>
+              <button class="btn btn-secondary" type="button" id="btnDuplicateSite">Duplicar</button>
+              <a class="btn btn-secondary hidden" id="btnOpenLiveSite" href="#" target="_blank">Abrir site</a>
               <button class="btn btn-primary" type="button" id="btnSaveSite">Salvar e Publicar</button>
             </div>
           </div>
 
+          <div class="builder-layout">
+            <div class="builder-main">
           <div class="editor-tabs" id="editorTabs">
             <button class="editor-tab active" data-etab="perfil" type="button">Perfil & Bio</button>
             <button class="editor-tab" data-etab="planos" type="button">Planos & Emojis</button>
@@ -392,6 +396,42 @@
               </div>
             </div>
           </div>
+          </div><!-- /.builder-main -->
+
+          <aside class="phone-preview-col">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between">
+              <span>Preview em tempo real</span>
+              <span id="prevSlugHint" style="color:var(--accent-strong)">souprivacy.com/...</span>
+            </div>
+            <div class="phone-mockup" id="livePhonePreview">
+              <div class="pm-nav">privacy<span>.</span></div>
+              <img class="pm-cover" id="pmCover" src="/exclusiivip/images/banner.webp" alt="">
+              <div class="pm-head">
+                <img class="pm-avatar" id="pmAvatar" src="/exclusiivip/images/perfil.webp" alt="">
+                <div class="pm-stats">
+                  <span id="pmStatPhotos">📷 327</span>
+                  <span id="pmStatVideos">🎥 197</span>
+                  <span id="pmStatSubs">👥 1339</span>
+                </div>
+              </div>
+              <div class="pm-info">
+                <div class="pm-name" id="pmName">Gabizinha Costa</div>
+                <div class="pm-handle" id="pmHandle">@gabizinhacosta</div>
+                <div class="pm-bio" id="pmBio"></div>
+                <div class="pm-sec-title" id="pmSec1">Assinaturas</div>
+                <div class="pm-plan-btn"><span id="pmP1Name">Plano Mensal</span><span id="pmP1Price">R$ 25,00</span></div>
+                <div class="pm-sec-title" id="pmSec2">Assinaturas Especiais</div>
+                <div class="pm-plan-btn"><span id="pmP2Name">VIP + Chamada de Vídeo</span><span id="pmP2Price">R$ 45,00</span></div>
+                <div class="pm-plan-btn"><span id="pmP3Name">Meu WhatsApp Pessoal</span><span id="pmP3Price">R$ 80,00</span></div>
+              </div>
+              <div class="pm-tabs">
+                <div class="pm-tab active" id="pmTabPosts">268 Postagens</div>
+                <div class="pm-tab" id="pmTabMedia">489 Mídias</div>
+              </div>
+              <div id="pmPostsWrap"></div>
+            </div>
+          </aside>
+          </div><!-- /.builder-layout -->
         </section>
 
         <!-- 3. GATEWAY -->

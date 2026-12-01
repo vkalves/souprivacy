@@ -561,6 +561,83 @@
     $('edPpBtn').value = c.postPayment.buttonText || 'Continuar';
     $('edPpRedirect').value = c.postPayment.redirectUrl || 'https://www.souprivacy.com';
     $('edPpExtraStep').checked = c.postPayment.enableExtraStep !== false;
+
+    const openBtn = $('btnOpenLiveSite');
+    if (openBtn) {
+      if (currentSiteId && slug) {
+        openBtn.href = `/${slug}`;
+        openBtn.classList.remove('hidden');
+      } else {
+        openBtn.classList.add('hidden');
+      }
+    }
+    updateLivePreview();
+  }
+
+  function stripEmojis(str) {
+    return String(str || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  function updateLivePreview() {
+    if (!$('livePhonePreview')) return;
+    syncPostsFromDOM();
+
+    const slug = ($('edSlug').value || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+    $('prevSlugHint').textContent = slug ? `souprivacy.com/${slug}` : 'souprivacy.com/...';
+
+    const avatar = $('edAvatarUrl').value.trim() || '/exclusiivip/images/perfil.webp';
+    const banner = $('edBannerUrl').value.trim() || '/exclusiivip/images/banner.webp';
+    const name = $('edName').value.trim() || 'Gabizinha Costa';
+    let handle = $('edHandle').value.trim() || ('@' + (slug || 'gabizinhacosta'));
+    if (handle[0] !== '@') handle = '@' + handle;
+
+    const keepBio = $('edKeepBioEmojis').checked;
+    const bioRaw = $('edBio').value || '';
+    const bio = keepBio ? bioRaw : stripEmojis(bioRaw);
+
+    $('pmCover').src = banner;
+    $('pmAvatar').src = avatar;
+    $('pmName').textContent = name;
+    $('pmHandle').textContent = handle;
+    $('pmBio').textContent = bio;
+
+    $('pmStatPhotos').textContent = `📷 ${$('edStatPhotos').value || 0}`;
+    $('pmStatVideos').textContent = `🎥 ${$('edStatVideos').value || 0}`;
+    $('pmStatSubs').textContent = `👥 ${$('edStatSubs').value || 0}`;
+
+    $('pmSec1').textContent = $('edSecTitle1').value.trim() || 'Assinaturas';
+    $('pmSec2').textContent = $('edSecTitle2').value.trim() || 'Assinaturas Especiais';
+
+    const keepPE = $('edKeepPlanEmojis').checked;
+    $('pmP1Name').textContent = (keepPE ? '🔞 ' : '') + ($('edPlanMensalLabel').value.trim() || 'Plano Mensal');
+    $('pmP1Price').textContent = brl($('edPlanMensalPrice').value || 25);
+    $('pmP2Name').textContent = (keepPE ? '📞 ' : '') + ($('edPlanTrimestralLabel').value.trim() || 'VIP + Chamada de Vídeo');
+    $('pmP2Price').textContent = brl($('edPlanTrimestralPrice').value || 45);
+    $('pmP3Name').textContent = (keepPE ? '💬 ' : '') + ($('edPlanSemestralLabel').value.trim() || 'Meu WhatsApp Pessoal');
+    $('pmP3Price').textContent = brl($('edPlanSemestralPrice').value || 80);
+
+    $('pmTabPosts').textContent = `${$('edTotalPosts').value || 0} Postagens`;
+    $('pmTabMedia').textContent = `${$('edTotalMedia').value || 0} Mídias`;
+
+    $('pmPostsWrap').innerHTML = editorPosts.slice(0, 3).map((p) => {
+      const cap = keepBio ? (p.caption || '') : stripEmojis(p.caption || '');
+      const blurCls = p.blurMedia !== false ? 'blurred' : '';
+      return `<div class="pm-post">
+        <div class="pm-post-head">
+          <img class="pm-post-av" src="${escapeHtml(avatar)}" alt="">
+          <div>
+            <div style="font-size:11.5px;font-weight:700;color:#111827">${escapeHtml(name)}</div>
+            <div style="font-size:10px;color:#8f8f8f">${escapeHtml(handle)} · ${escapeHtml(p.dateLabel || '')}</div>
+          </div>
+        </div>
+        <div class="pm-post-media">
+          <img class="${blurCls}" src="${escapeHtml(p.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
+          <div class="pm-post-lock">🔒 Assinar para desbloquear</div>
+        </div>
+        <div style="font-size:11px;color:#374151;line-height:1.35">${escapeHtml(cap)}</div>
+        <div style="font-size:10px;color:#8f8f8f;margin-top:5px">♡ ${Number(p.likesCount || 0)}  ·  💬 ${Number(p.commentsCount || 0)}</div>
+      </div>`;
+    }).join('');
   }
 
   function renderPostsEditor() {
@@ -575,7 +652,7 @@
           <div class="form-group full">
             <label class="form-label">Mídia da postagem (URL ou Upload S3)</label>
             <div class="upload-box">
-              <img class="upload-preview" src="${escapeHtml(p.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
+              <img class="upload-preview ${p.blurMedia !== false ? 'blurred' : ''}" src="${escapeHtml(p.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
               <div style="flex:1;min-width:0">
                 <input class="form-input" data-pf="mediaUrl" value="${escapeHtml(p.mediaUrl || '')}" placeholder="URL da imagem" style="margin-bottom:6px">
                 <input type="file" accept="image/*" onchange="window.__uploadPostMedia(this, ${idx})" style="font-size:12px">
@@ -776,6 +853,17 @@
 
     $('btnNewSite').addEventListener('click', startNewSite);
 
+    $('btnDuplicateSite').addEventListener('click', () => {
+      currentSiteId = null;
+      $('siteSelector').value = '';
+      const curSlug = $('edSlug').value.trim();
+      $('edSlug').value = curSlug ? `${curSlug}-2` : '';
+      const openBtn = $('btnOpenLiveSite');
+      if (openBtn) openBtn.classList.add('hidden');
+      updateLivePreview();
+      toast('Modelo duplicado! Escolha o novo link e clique em Salvar e Publicar.');
+    });
+
     $('edUseDefaultMedia').addEventListener('change', (e) => {
       $('customMediaSection').classList.toggle('hidden', e.target.checked);
     });
@@ -789,12 +877,12 @@
 
     $('fileAvatar').addEventListener('change', async (e) => {
       const url = await uploadImageFile(e.target.files?.[0]);
-      if (url) { $('edAvatarUrl').value = url; $('prevAvatar').src = url; toast('Foto de perfil atualizada!'); }
+      if (url) { $('edAvatarUrl').value = url; $('prevAvatar').src = url; updateLivePreview(); toast('Foto de perfil atualizada!'); }
     });
 
     $('fileBanner').addEventListener('change', async (e) => {
       const url = await uploadImageFile(e.target.files?.[0]);
-      if (url) { $('edBannerUrl').value = url; $('prevBanner').src = url; toast('Banner atualizado!'); }
+      if (url) { $('edBannerUrl').value = url; $('prevBanner').src = url; updateLivePreview(); toast('Banner atualizado!'); }
     });
 
     $('btnAddPost').addEventListener('click', () => {
@@ -810,6 +898,7 @@
         commentsCount: 8
       });
       renderPostsEditor();
+      updateLivePreview();
     });
 
     $('btnAddMedia').addEventListener('click', () => {
@@ -821,6 +910,22 @@
         videoDuration: '0:45'
       });
       renderMediaEditor();
+    });
+
+    $('view-builder').addEventListener('input', (e) => {
+      if (e.target.matches('[data-pf="mediaUrl"]')) {
+        const img = e.target.closest('.upload-box')?.querySelector('.upload-preview');
+        if (img && e.target.value) img.src = e.target.value;
+      }
+      updateLivePreview();
+    });
+
+    $('view-builder').addEventListener('change', (e) => {
+      if (e.target.matches('[data-pf="blurMedia"]')) {
+        const img = e.target.closest('.item-card')?.querySelector('.upload-preview');
+        if (img) img.classList.toggle('blurred', e.target.checked);
+      }
+      updateLivePreview();
     });
 
     $('btnSaveSite').addEventListener('click', saveSite);
