@@ -67,7 +67,7 @@ button{font-family:inherit}
 .instagram-link svg{width:18px;height:18px}
 
 /* planos */
-.subscription-box{padding:0 15px 20px;scroll-margin-top:12px}
+.subscription-box{padding:0 15px 20px}
 .section-label{font-size:13px;font-weight:700;margin-bottom:10px;color:#525252}
 .plan-btn{width:100%;padding:16px 20px;border-radius:30px;border:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;font-weight:700;margin-bottom:10px;cursor:pointer;background:linear-gradient(135deg,oklch(0.79 0.14 62) 0%,var(--plan-orange) 55%,oklch(0.71 0.158 47) 100%);color:#fff;box-shadow:0 4px 12px var(--plan-shadow);font-size:clamp(13px,3.85vw,15px)}
 .plan-btn>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -467,7 +467,7 @@ function irParaPlanos(){
   }
   window.addEventListener('scrollend', iniciar, {once:true});
   setTimeout(iniciar, 900);
-  alvo.scrollIntoView({behavior:'smooth', block:'start'});
+  alvo.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
 function brl(v){ return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
