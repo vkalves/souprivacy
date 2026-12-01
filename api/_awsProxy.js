@@ -1,6 +1,8 @@
-// Proxy transparente para AWS API Gateway quando AWS_API_URL estiver configurada na Vercel
+// Proxy transparente para AWS API Gateway
+const DEFAULT_AWS_API_URL = 'https://f0g7w91er3.execute-api.us-east-2.amazonaws.com';
+
 export async function forwardToAwsIfSet(req, res) {
-  const base = (process.env.AWS_API_URL || '').replace(/\/+$/, '');
+  const base = (process.env.AWS_API_URL || DEFAULT_AWS_API_URL).replace(/\/+$/, '');
   if (!base) return false;
 
   try {
