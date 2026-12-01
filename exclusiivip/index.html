@@ -134,7 +134,9 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .media-tile::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,14,9,.18) 0%,rgba(23,14,9,.34) 100%)}
 .media-lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center}
 .media-lock svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.media-unlock{position:relative;z-index:1;display:flex;justify-content:center;margin-top:-72px;padding:70px 16px 20px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.94) 52%,#fff 100%)}
+.media-feed{position:relative}
+.media-unlock{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:flex-end;justify-content:center;padding:96px 16px 22px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.7) 48%,rgba(255,255,255,.96) 82%,#fff 100%);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 62%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 62%);pointer-events:none}
+.media-unlock .unlock-btn{pointer-events:auto}
 
 /* Black Friday */
 .black-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s cubic-bezier(.4,0,.2,1),opacity .5s ease}
@@ -359,9 +361,11 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
     <button class="media-filter" data-filter="photos" type="button" onclick="filtrarMidia('photos',this)">Fotos</button>
     <button class="media-filter" data-filter="videos" type="button" onclick="filtrarMidia('videos',this)">Vídeos</button>
   </div>
-  <div class="media-grid" id="media-grid"></div>
-  <div class="media-unlock">
-    <button class="unlock-btn" type="button" onclick="irParaPlanos()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>Assinar para ver completo</button>
+  <div class="media-feed">
+    <div class="media-grid" id="media-grid"></div>
+    <div class="media-unlock">
+      <button class="unlock-btn" type="button" onclick="irParaPlanos()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>Assinar para ver completo</button>
+    </div>
   </div>
 </section>
 
