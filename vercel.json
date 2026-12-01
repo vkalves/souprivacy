@@ -1,8 +1,11 @@
 {
-  "trailingSlash": true,
   "rewrites": [
     {
-      "source": "/:slug((?!admin|exclusiivip|biancarossi|api|supabase|site\\.html|favicon\\.ico)[^/.]+)/?",
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|api|supabase|site)[a-zA-Z0-9_-]+)",
+      "destination": "/site.html"
+    },
+    {
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|api|supabase|site)[a-zA-Z0-9_-]+)/",
       "destination": "/site.html"
     }
   ]
