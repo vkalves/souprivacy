@@ -185,63 +185,85 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .creator-footer{display:flex;justify-content:center;padding:0 6px 20px}
 .creator-footer img{width:44%;max-width:170px;height:auto;display:block}
 
-/* ===== Checkout (fiel ao original) ===== */
+/* ===== Checkout (Novo modelo Assinaturas na cor do site) ===== */
 :root{
-  --checkout-background:oklch(0.981 0.008 75);
-  --checkout-surround:rgba(64,64,64,.72);
-  --checkout-ink:oklch(0.29 0.025 260);
-  --checkout-muted:oklch(0.57 0.014 260);
-  --checkout-accent:oklch(0.746 0.168 51);
-  --checkout-soft:oklch(0.949 0.013 75);
-  --checkout-white:#fff;
-  --checkout-wallet:oklch(0.15 0 0);
-  --checkout-shadow:0 24px 80px rgba(0,0,0,.22);
-  --checkout-cta:oklch(0.63 0.2 47);
-  --checkout-cta-strong:oklch(0.57 0.2 47);
-  --checkout-cta-ink:#fff;
-  --checkout-cta-glow:0 12px 28px oklch(0.63 0.2 47 / 38%);
+  --chk-bg:#fdfcfc;
+  --chk-card:#ffffff;
+  --chk-ink:#1f2937;
+  --chk-muted:#6b7280;
+  --chk-accent:#f47c2b;
+  --chk-accent-soft:#fff3eb;
+  --chk-accent-border:#fbd3b6;
+  --chk-border:#ececec;
+  --chk-surround:rgba(23,14,9,.62);
+  --chk-shadow:0 24px 64px rgba(23,14,9,.28);
 }
-.checkout-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:var(--checkout-surround);padding:24px 16px;overflow:auto}
-.checkout-overlay.show{display:flex}
-.checkout-sheet{width:min(100%,600px);margin:0 auto;background:var(--checkout-background);color:var(--checkout-ink);border-radius:24px;overflow:hidden;box-shadow:var(--checkout-shadow);position:relative}
-.checkout-cover{width:100%;height:120px;object-fit:cover;object-position:center 22%;display:block}
-.checkout-close{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;background:var(--checkout-white);color:var(--checkout-ink);display:inline-flex;align-items:center;justify-content:center;border:none;cursor:pointer}
+.checkout-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:var(--chk-surround);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:20px 16px;overflow:auto}
+.checkout-overlay.show{display:flex;animation:chk-fade .18s ease}
+@keyframes chk-fade{from{opacity:0}to{opacity:1}}
+.checkout-sheet{width:min(100%,440px);margin:auto;background:var(--chk-bg);color:var(--chk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--chk-shadow);position:relative;animation:chk-up .22s cubic-bezier(.22,1,.36,1)}
+@keyframes chk-up{from{transform:translateY(16px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.checkout-topbar{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;background:var(--chk-card);border-bottom:1px solid var(--chk-border)}
+.checkout-close{width:34px;height:34px;border-radius:50%;background:transparent;color:var(--chk-ink);display:inline-flex;align-items:center;justify-content:center;border:none;cursor:pointer;transition:background .15s ease}
+.checkout-close:hover{background:#f5f5f5}
 .checkout-close svg{width:20px;height:20px}
-.checkout-content{padding:0 24px 26px}
-.checkout-identity{display:flex;gap:18px;align-items:center;margin-top:-29px;position:relative}
-.checkout-avatar{width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid var(--checkout-background);flex-shrink:0}
-.checkout-identity h1{margin:24px 0 0;font-size:22px;font-weight:750;line-height:1.2}
-.checkout-username{margin:2px 0 0;color:var(--checkout-muted);font-size:17px}
-.checkout-total{display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;margin:22px 0 19px}
-.checkout-price{font-size:32px;font-weight:750;line-height:1.2}
-.checkout-plan{color:var(--checkout-muted);font-size:14px}
-.checkout-method-title{font-size:24px;font-weight:700;margin:0 0 16px}
-.checkout-qr{width:min(100%,254px);aspect-ratio:1;border:2px solid var(--checkout-ink);border-radius:8px;margin:0 auto 16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;text-align:center;padding:24px}
-.checkout-qr svg,.checkout-qr img{width:100%;height:100%}
-.checkout-qr-ready{padding:8px}
-.checkout-pix-row{display:flex;align-items:center;gap:8px;border:1px solid var(--checkout-accent);border-radius:30px;padding:5px 5px 5px 16px;margin-bottom:12px;min-width:0}
-.checkout-pix-row input{flex:1;width:0;min-width:0;color:var(--checkout-ink);border:0;background:transparent;font-size:14px;outline:none}
-.checkout-pix-copy{border-radius:24px;background:var(--checkout-accent);color:#fff;padding:10px 16px;font-weight:700;flex-shrink:0;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px}
-.checkout-method{display:flex;justify-content:center;align-items:center;width:100%;height:48px;border-radius:26px;font-size:17px;margin-top:10px}
-.checkout-cta{background:var(--checkout-cta);color:var(--checkout-cta-ink);font-size:18px;font-weight:750;box-shadow:var(--checkout-cta-glow);border:none;cursor:pointer}
+.checkout-topbar-title{font-size:17px;font-weight:700;color:var(--chk-ink);letter-spacing:-.01em}
+.checkout-topbar-spacer{width:34px;height:34px}
+.checkout-content{padding:22px 20px 26px}
+.checkout-identity{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px}
+.checkout-avatar-ring{width:80px;height:80px;border-radius:50%;padding:3px;border:2.5px solid var(--chk-accent);background:#fff;box-shadow:0 4px 14px rgba(244,124,43,.22);margin-bottom:10px}
+.checkout-avatar{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.checkout-identity-name{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:18px;font-weight:750;color:var(--chk-ink);line-height:1.25}
+.checkout-identity-name .badge{width:17px;height:17px;fill:var(--verified-blue)}
+.checkout-username{margin:2px 0 0;color:var(--chk-muted);font-size:13.5px}
+.checkout-option-card{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;border-radius:16px;background:var(--chk-accent-soft);border:1.5px solid var(--chk-accent);margin-bottom:18px}
+.checkout-option-left{display:flex;align-items:center;gap:12px;min-width:0}
+.checkout-radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--chk-accent);background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.checkout-radio::after{content:'';width:11px;height:11px;border-radius:50%;background:var(--chk-accent)}
+.checkout-plan-label{font-size:15px;font-weight:700;color:var(--chk-ink);display:flex;align-items:center;gap:7px;min-width:0}
+.checkout-plan-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checkout-plan-18{width:19px;height:19px;flex:0 0 auto}
+.checkout-plan-price{font-size:15.5px;font-weight:750;color:var(--chk-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.checkout-section-label{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#525252;margin:0 0 10px}
+.checkout-pay-card{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:13px 16px;border-radius:16px;background:var(--chk-accent-soft);border:1.5px solid var(--chk-accent);margin-bottom:20px}
+.checkout-pay-left{display:flex;align-items:center;gap:12px;min-width:0}
+.checkout-pix-icon-box{width:42px;height:42px;border-radius:10px;background:#fff;border:1px solid var(--chk-accent-border);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.checkout-pix-icon-box svg{width:24px;height:24px}
+.checkout-pay-title{font-size:15px;font-weight:750;color:var(--chk-ink);line-height:1.2}
+.checkout-pay-sub{font-size:12.5px;color:var(--chk-muted);margin-top:2px;line-height:1.3}
+.checkout-total-row{display:flex;align-items:baseline;justify-content:space-between;padding:4px 2px 16px}
+.checkout-total-label{font-size:15px;color:var(--chk-muted);font-weight:500}
+.checkout-price{font-size:23px;font-weight:800;color:var(--chk-ink);font-variant-numeric:tabular-nums}
+.checkout-cta{width:100%;height:52px;border-radius:999px;border:none;background:radial-gradient(140% 190% at 8% -40%,rgba(255,255,255,.3) 0%,rgba(255,255,255,0) 58%),linear-gradient(118deg,#ffb166 0%,#fb8d3d 44%,#ee7020 100%);color:#fff;font-size:15px;font-weight:750;letter-spacing:.03em;text-transform:uppercase;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 8px 18px -6px rgba(238,122,42,.55),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .12s ease,opacity .15s ease}
 .checkout-cta:active{transform:translateY(1px)}
-.checkout-payment-status{margin:16px 0 0;display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;color:var(--checkout-muted);text-align:center;line-height:1.5}
-.checkout-confirmed{text-align:center;padding:32px 0}
-.checkout-confirmed svg{width:54px;height:54px;color:var(--checkout-accent);margin:auto}
-.checkout-confirmed h2{font-size:22px;font-weight:750;margin:12px 0 4px}
-.checkout-confirmed p{color:var(--checkout-muted);font-size:15px;margin-bottom:20px}
+.checkout-cta:disabled{opacity:.72;cursor:not-allowed;transform:none}
+.checkout-cta svg{width:17px;height:17px;flex:none}
+.checkout-disclaimer{margin:12px 4px 0;text-align:center;font-size:12px;color:var(--chk-muted);line-height:1.45}
+.checkout-error-msg{margin:10px 0 0;text-align:center;font-size:12.5px;color:#dc2626;font-weight:600;display:none}
+/* Step 2: PIX QR & Copia e Cola */
+.checkout-pix-step-head{display:flex;align-items:center;justify-content:space-between;background:var(--chk-accent-soft);border:1px solid var(--chk-accent-border);border-radius:14px;padding:11px 14px;margin-bottom:16px}
+.checkout-pix-step-plan{font-size:13.5px;font-weight:700;color:var(--chk-ink)}
+.checkout-pix-step-val{font-size:15px;font-weight:800;color:var(--chk-accent);font-variant-numeric:tabular-nums}
+.checkout-qr{width:min(100%,220px);aspect-ratio:1;border:1.5px solid var(--chk-accent-border);border-radius:16px;margin:0 auto 16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;box-shadow:0 4px 16px rgba(238,122,42,.08)}
+.checkout-qr svg,.checkout-qr img,.checkout-qr canvas{width:100%!important;height:auto!important;max-width:196px}
+.checkout-pix-row{display:flex;align-items:center;gap:8px;border:1.5px solid var(--chk-accent);background:#fff;border-radius:999px;padding:5px 5px 5px 15px;margin-bottom:14px;min-width:0}
+.checkout-pix-row input{flex:1;width:0;min-width:0;color:var(--chk-ink);border:0;background:transparent;font-size:13px;outline:none}
+.checkout-pix-copy{border-radius:999px;background:var(--chk-accent);color:#fff;padding:10px 16px;font-weight:700;flex-shrink:0;border:none;cursor:pointer;font-size:13px}
+.checkout-payment-status{margin:14px 0 0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--chk-muted);text-align:center;line-height:1.45}
+.checkout-status-dot{width:8px;height:8px;border-radius:50%;background:var(--chk-accent);animation:chk-pulse 1.4s infinite ease-in-out}
+@keyframes chk-pulse{0%,100%{opacity:.35;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+.checkout-back-btn{display:block;margin:14px auto 0;background:none;border:none;color:var(--chk-muted);font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline}
+.checkout-confirmed{text-align:center;padding:24px 4px}
+.checkout-confirmed svg{width:56px;height:56px;color:#10b981;margin:0 auto}
+.checkout-confirmed h2{font-size:21px;font-weight:800;margin:12px 0 6px;color:var(--chk-ink)}
+.checkout-confirmed p{color:var(--chk-muted);font-size:14.5px;margin-bottom:20px}
 @media (max-width:480px){
-  .checkout-overlay{padding:0;background:var(--checkout-background)}
-  .checkout-sheet{min-height:100dvh;border-radius:0;box-shadow:none}
-  .checkout-content{padding:0 20px 24px}
-  .checkout-identity{gap:12px}
-  .checkout-identity h1{font-size:20px}
-  .checkout-username{font-size:15px}
-  .checkout-cover{height:110px}
-  .checkout-price{font-size:30px}
+  .checkout-overlay{padding:0;align-items:flex-end}
+  .checkout-sheet{width:100%;max-height:94dvh;border-radius:24px 24px 0 0;overflow-y:auto}
+  .checkout-content{padding:18px 18px calc(24px + env(safe-area-inset-bottom,0px))}
 }
 @media (prefers-reduced-motion:reduce){
-  .black-collapse,.black-collapse-inner{transition:none}
+  .black-collapse,.black-collapse-inner,.checkout-overlay,.checkout-sheet{transition:none;animation:none}
 }
 </style>
 </head>
@@ -386,35 +408,97 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 </main>
 
 <!-- CHECKOUT -->
-<div class="checkout-overlay" id="checkoutOverlay">
-  <div class="checkout-sheet">
-    <img class="checkout-cover" src="images/banner.png" alt="">
-    <button class="checkout-close" onclick="fecharCheckout()" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+<div class="checkout-overlay" id="checkoutOverlay" onclick="if(event.target===this)fecharCheckout()">
+  <div class="checkout-sheet" role="dialog" aria-modal="true" aria-labelledby="chkTopTitle">
+    <div class="checkout-topbar">
+      <button class="checkout-close" type="button" onclick="fecharCheckout()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+      <span class="checkout-topbar-title" id="chkTopTitle">Assinaturas</span>
+      <span class="checkout-topbar-spacer" aria-hidden="true"></span>
+    </div>
+
     <div class="checkout-content">
       <div class="checkout-identity">
-        <img class="checkout-avatar" src="images/perfil.png" alt="">
-        <div><h1>Gabizinha Costa</h1><p class="checkout-username">@gabizinhacosta</p></div>
+        <div class="checkout-avatar-ring">
+          <img class="checkout-avatar" src="images/perfil.png" alt="Gabizinha Costa">
+        </div>
+        <div class="checkout-identity-name">
+          <span>Gabizinha Costa</span>
+          <svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Zm9.3 4.48h.01"></path><path d="m9 12 2 2 4-4"></path></svg>
+        </div>
+        <p class="checkout-username">@gabizinhacosta</p>
       </div>
-      <div class="checkout-total">
-        <span class="checkout-price" id="chkPreco">R$ 25,00</span>
-        <span class="checkout-plan" id="chkPlano">Plano Mensal</span>
+
+      <!-- Passo 1: Resumo igual ao modelo de referência -->
+      <div id="chkStepSummary">
+        <div class="checkout-option-card">
+          <div class="checkout-option-left">
+            <span class="checkout-radio" aria-hidden="true"></span>
+            <div class="checkout-plan-label">
+              <span id="chkPlano">Plano Mensal</span>
+            </div>
+          </div>
+          <span class="checkout-plan-price" id="chkPlanPreco">R$ 25,00</span>
+        </div>
+
+        <p class="checkout-section-label">FORMA DE PAGAMENTO</p>
+        <div class="checkout-pay-card">
+          <div class="checkout-pay-left">
+            <div class="checkout-pix-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 512 512" fill="none">
+                <path d="M112.57 391.19c20.056 0 38.928-7.808 53.12-22l76.693-76.692c5.385-5.404 14.765-5.384 20.15 0l76.989 76.989c14.191 14.172 33.045 21.98 53.12 21.98h15.098l-97.138 97.139c-30.326 30.344-79.505 30.344-109.85 0l-97.415-97.416h9.232Zm280.068-271.294c-20.056 0-38.929 7.809-53.12 22l-76.97 76.99c-5.551 5.53-14.6 5.568-20.15-.02l-76.711-76.693c-14.192-14.191-33.046-21.999-53.12-21.999h-9.234l97.416-97.416c30.344-30.344 79.523-30.344 109.867 0l97.138 97.138h-15.116Z" fill="#32BCAD"/>
+                <path d="M22.758 200.753 84.782 138.73h27.788c14.117 0 27.674 5.647 37.655 15.627l76.712 76.711c6.935 6.916 16.017 10.373 25.099 10.373 9.082 0 18.183-3.457 25.099-10.373l76.989-76.989c9.981-9.98 23.52-15.627 37.656-15.627h33.763l62.024 62.023c30.344 30.344 30.344 79.523 0 109.867l-62.024 62.024h-33.763c-14.136 0-27.675-5.648-37.656-15.628l-76.989-76.989c-13.833-13.833-36.365-13.851-50.198 0l-76.712 76.693c-9.981 9.98-23.538 15.627-37.655 15.627H84.782l-62.024-62.024c-30.344-30.344-30.344-79.523 0-109.867Z" fill="#32BCAD"/>
+              </svg>
+            </div>
+            <div>
+              <div class="checkout-pay-title">PIX</div>
+              <div class="checkout-pay-sub">Aprovação na hora, 24 horas por dia</div>
+            </div>
+          </div>
+          <span class="checkout-radio" aria-hidden="true"></span>
+        </div>
+
+        <div class="checkout-total-row">
+          <span class="checkout-total-label">Total</span>
+          <span class="checkout-price" id="chkPreco">R$ 25,00</span>
+        </div>
+
+        <button class="checkout-cta" id="chkFinalizarBtn" type="button" onclick="iniciarPagamentoPix()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span id="chkFinalizarTxt">FINALIZAR COMPRA</span>
+        </button>
+
+        <p class="checkout-error-msg" id="chkErrorMsg"></p>
+        <p class="checkout-disclaimer">Pagamento único do período no PIX. O acesso é liberado assim que o pagamento é aprovado.</p>
       </div>
-      <div id="chkForm">
-        <h2 class="checkout-method-title">Pagamento via Pix</h2>
+
+      <!-- Passo 2: QR Code & Copia e Cola (WiinPay) -->
+      <div id="chkForm" style="display:none">
+        <div class="checkout-pix-step-head">
+          <span class="checkout-pix-step-plan" id="chkPixPlano">Plano Mensal</span>
+          <span class="checkout-pix-step-val" id="chkPixPreco">R$ 25,00</span>
+        </div>
         <div class="checkout-qr" id="chkQr"></div>
         <div class="checkout-pix-row">
           <input id="chkPixCode" type="text" readonly="" value="Gerando seu Pix…">
           <button class="checkout-pix-copy" type="button" onclick="copiarPix()">Copiar Pix</button>
         </div>
-        <button class="checkout-method checkout-cta" type="button" onclick="consultarAgora()">Já fiz o pagamento</button>
-        <p class="checkout-payment-status" id="chkStatus">Aguardando confirmação do pagamento</p>
+        <button class="checkout-cta" type="button" onclick="consultarAgora()">Já fiz o pagamento</button>
+        <p class="checkout-payment-status" id="chkStatus">
+          <span class="checkout-status-dot" aria-hidden="true"></span>
+          <span id="chkStatusText">Aguardando confirmação do pagamento</span>
+        </p>
+        <button class="checkout-back-btn" type="button" onclick="voltarResumo()">Voltar</button>
       </div>
+
+      <!-- Passo 3: Pagamento confirmado -->
       <div id="chkPago" style="display:none">
         <div class="checkout-confirmed">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.8 10A10 10 0 1 1 17 3.34"></path><path d="m9 11 3 3L22 4"></path></svg>
           <h2>Pagamento confirmado</h2>
           <p>Tudo certo! Seu acesso está liberado.</p>
-          <button class="checkout-method checkout-cta" type="button" onclick="fecharCheckout()">Continuar</button>
+          <button class="checkout-cta" type="button" onclick="fecharCheckout()">Continuar</button>
         </div>
       </div>
     </div>
@@ -544,19 +628,39 @@ function filtrarMidia(f,el){
 }
 
 /* ===== checkout ===== */
+var planoAtual = 'mensal';
+
 function abrirCheckout(plano){
   var p=PLANOS[plano]; if(!p) return;
-  document.getElementById('chkPreco').textContent=brl(p.preco);
+  planoAtual=plano;
+  if(checkIv){ clearInterval(checkIv); checkIv=null; }
   document.getElementById('chkPlano').textContent=p.label;
-  document.getElementById('chkForm').style.display='';
+  document.getElementById('chkPlanPreco').textContent=brl(p.preco);
+  document.getElementById('chkPreco').textContent=brl(p.preco);
+  document.getElementById('chkPixPlano').textContent=p.label;
+  document.getElementById('chkPixPreco').textContent=brl(p.preco);
+  document.getElementById('chkStepSummary').style.display='';
+  document.getElementById('chkForm').style.display='none';
   document.getElementById('chkPago').style.display='none';
+  var errEl=document.getElementById('chkErrorMsg');
+  errEl.style.display='none'; errEl.textContent='';
+  var btn=document.getElementById('chkFinalizarBtn');
+  btn.disabled=false;
+  document.getElementById('chkFinalizarTxt').textContent='FINALIZAR COMPRA';
   document.getElementById('checkoutOverlay').classList.add('show');
-  gerarPix(plano);
 }
 function fecharCheckout(){
   document.getElementById('checkoutOverlay').classList.remove('show');
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
 }
+function voltarResumo(){
+  if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  document.getElementById('chkForm').style.display='none';
+  document.getElementById('chkStepSummary').style.display='';
+}
+document.addEventListener('keydown', function(e){
+  if(e.key==='Escape' && document.getElementById('checkoutOverlay').classList.contains('show')) fecharCheckout();
+});
 function copiarPix(){
   var inp=document.getElementById('chkPixCode');
   if(!inp.value || inp.value==='Gerando seu Pix…') return;
@@ -564,37 +668,78 @@ function copiarPix(){
   if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(inp.value).then(ok).catch(function(){ inp.select(); try{document.execCommand('copy');ok();}catch(e){} }); }
   else { inp.select(); try{document.execCommand('copy');ok();}catch(e){} }
 }
-async function gerarPix(plano){
-  var p=PLANOS[plano];
-  var status=document.getElementById('chkStatus');
-  var inp=document.getElementById('chkPixCode');
-  inp.value='Gerando seu Pix…';
-  status.textContent='Aguardando confirmação do pagamento';
+async function iniciarPagamentoPix(){
+  var p=PLANOS[planoAtual]; if(!p) return;
+  var btn=document.getElementById('chkFinalizarBtn');
+  var btnTxt=document.getElementById('chkFinalizarTxt');
+  var errEl=document.getElementById('chkErrorMsg');
+  errEl.style.display='none'; errEl.textContent='';
+  btn.disabled=true;
+  btnTxt.textContent='GERANDO PIX...';
   txAtual='sub_'+Date.now();
-  var code='';
+  var code='', errMsg='';
   try{
-    var r=await fetch('pix.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:p.preco,description:'Gabizinha Costa — '+p.label,external_id:txAtual})});
-    if(r.ok){ var d=await r.json(); if(d.pix_copia_cola){ code=d.pix_copia_cola; txAtual=d.transaction_id||txAtual; } }
-  }catch(e){}
-  if(!code){ status.textContent='Não foi possível gerar o Pix agora. Tente novamente.'; return; }
-  inp.value=code;
+    var r=await fetch('/api/pix',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        amount:p.preco,
+        plano:planoAtual,
+        description:'Gabizinha Costa — '+p.label,
+        external_id:txAtual
+      })
+    });
+    var d=await r.json().catch(function(){ return {}; });
+    if(r.ok && (d.pix_copia_cola || d.qr_code)){
+      code=d.pix_copia_cola || d.qr_code;
+      txAtual=d.transaction_id || d.paymentId || txAtual;
+    }else{
+      errMsg=d.error || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    }
+  }catch(e){
+    errMsg='Erro de conexão ao gerar o Pix. Tente novamente.';
+  }
+  btn.disabled=false;
+  btnTxt.textContent='FINALIZAR COMPRA';
+  if(!code){
+    errEl.textContent=errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    errEl.style.display='block';
+    return;
+  }
+  document.getElementById('chkStepSummary').style.display='none';
+  document.getElementById('chkForm').style.display='';
+  document.getElementById('chkPixCode').value=code;
+  document.getElementById('chkStatusText').textContent='Aguardando confirmação do pagamento';
   renderizarQRCode('chkQr',code);
-  if(checkIv) clearInterval(checkIv);
-  checkIv=setInterval(async function(){
-    try{
-      var r=await fetch('check-pix.php?id='+encodeURIComponent(txAtual));
-      if(r.ok){ var d=await r.json(); if(d.status==='paid'){ clearInterval(checkIv); checkIv=null; document.getElementById('chkForm').style.display='none'; document.getElementById('chkPago').style.display=''; } }
-    }catch(e){}
-  },5000);
+  iniciarPollingStatus(5000);
 }
-function consultarAgora(){ if(checkIv) return; gerarCheck(); }
-function gerarCheck(){
-  checkIv=setInterval(async function(){
-    try{
-      var r=await fetch('check-pix.php?id='+encodeURIComponent(txAtual));
-      if(r.ok){ var d=await r.json(); if(d.status==='paid'){ clearInterval(checkIv); checkIv=null; document.getElementById('chkForm').style.display='none'; document.getElementById('chkPago').style.display=''; } }
-    }catch(e){}
-  },2000);
+function iniciarPollingStatus(intervalo){
+  if(checkIv) clearInterval(checkIv);
+  checkIv=setInterval(verificarStatusPix, intervalo || 5000);
+}
+async function verificarStatusPix(){
+  try{
+    var r=await fetch('/api/check-pix?id='+encodeURIComponent(txAtual));
+    if(r.ok){
+      var d=await r.json();
+      if(d.status==='paid'){
+        if(checkIv){ clearInterval(checkIv); checkIv=null; }
+        document.getElementById('chkForm').style.display='none';
+        document.getElementById('chkPago').style.display='';
+        return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
+async function consultarAgora(){
+  var st=document.getElementById('chkStatusText');
+  if(st) st.textContent='Verificando pagamento...';
+  var pago=await verificarStatusPix();
+  if(!pago && st){
+    st.textContent='Pagamento ainda não identificado. Aguarde alguns segundos…';
+    iniciarPollingStatus(3000);
+  }
 }
 </script>
 <script src="js/qrcode.min.js"></script>

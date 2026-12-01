@@ -2,7 +2,7 @@
  * FUNNEL CORE — Gabizinha Costa
  * ==========================
  * Configuração compartilhada pelas 3 telas.
- * PIX: NxGate (pix.php / check-pix.php). Sem chave estática, sem fallback manual.
+ * PIX: WiinPay (/api/pix & /api/check-pix). Sem chave estática, sem fallback manual.
  */
 
 window.FunnelConfig = {
