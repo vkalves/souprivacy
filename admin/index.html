@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin | SouPrivacy</title>
+  <link rel="icon" href="/exclusiivip/images/faviconV2.png" type="image/png">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN (GOOGLE / GMAIL) -->
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-card">
+      <div class="brand-logo">privacy<span class="dot">.</span> <span class="brand-badge">Admin</span></div>
+      <h1>Acesse seu Painel</h1>
+      <p id="authSubtitle">Entre com sua conta Google (Gmail) para gerenciar seus sites, métricas em tempo real e pagamentos PIX.</p>
+      <button class="google-btn" id="btnGoogleLogin" type="button">
+        <svg viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.03-4.38 3.03-7.48 0-.72-.06-1.41-.19-2.08H12Z"/><path fill="#4285F4" d="M23.5 12.2c0-.72-.06-1.41-.19-2.08H12v3.96h6.46c-.28 1.5-1.12 2.77-2.39 3.62l3.3 2.56c1.93-1.78 3.03-4.4 3.03-7.5Z"/><path fill="#FBBC05" d="M5.27 14.29a7.18 7.18 0 0 1 0-4.58L1.86 7.06a11.98 11.98 0 0 0 0 9.88l3.41-2.65Z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.3-2.56c-1.07.72-2.44 1.15-4.65 1.15-3.58 0-6.61-2.42-7.69-5.67L.9 16.67C2.88 20.6 7.12 24 12 24Z"/></svg>
+        Entrar com Gmail
+      </button>
+      <p id="setupWarning" class="hidden" style="margin-top:16px;font-size:12.5px;color:#b45309;background:#fffbeb;padding:10px 12px;border-radius:10px;border:1px solid #fde68a">
+        Configure as variáveis <strong>SUPABASE_URL</strong>, <strong>SUPABASE_ANON_KEY</strong> e <strong>SUPABASE_SERVICE_ROLE_KEY</strong> na Vercel para ativar o login.
+      </p>
+    </div>
+  </section>
+
+  <!-- TELA DE AGUARDANDO APROVAÇÃO -->
+  <section class="auth-screen hidden" id="pendingScreen">
+    <div class="auth-card">
+      <div class="brand-logo" style="margin-bottom:14px">privacy<span class="dot">.</span></div>
+      <div id="pendingBadge" class="status-pill pending">Aguardando aprovação</div>
+      <h1 id="pendingTitle">Cadastro em análise</h1>
+      <p id="pendingDesc">Sua conta Gmail (<strong id="pendingEmail"></strong>) foi verificada e está aguardando liberação de um administrador.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn btn-primary" type="button" onclick="location.reload()">Verificar novamente</button>
+        <button class="btn btn-secondary" type="button" id="btnPendingLogout">Sair</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAINEL PRINCIPAL -->
+  <div class="hidden" id="appShell">
+    <header class="mobile-topbar">
+      <div class="brand-logo">privacy<span class="dot">.</span> <span class="brand-badge">Admin</span></div>
+      <button class="btn btn-secondary btn-sm" type="button" id="btnMobileLogout">Sair</button>
+    </header>
+    <nav class="mobile-nav" id="mobileNav"></nav>
+
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <div class="brand-logo">privacy<span class="dot">.</span> <span class="brand-badge">Admin</span></div>
+        </div>
+        <nav class="nav-list" id="sidebarNav">
+          <button class="nav-btn active" data-view="dashboard" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            Dashboard
+          </button>
+          <button class="nav-btn" data-view="builder" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Criação de Sites
+          </button>
+          <button class="nav-btn" data-view="gateway" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+            Gateway PIX
+          </button>
+          <button class="nav-btn" data-view="metrics" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            Métricas
+          </button>
+          <button class="nav-btn hidden" id="navAdminBtn" data-view="admin" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Administração
+            <span class="nav-badge hidden" id="pendingCountBadge">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <img class="user-mini-avatar" id="userAvatar" src="/exclusiivip/images/perfil.webp" alt="">
+          <div class="user-mini-info">
+            <div class="user-mini-name" id="userName">Usuário</div>
+            <div class="user-mini-email" id="userEmail">-</div>
+          </div>
+          <button class="logout-icon-btn" id="btnLogout" type="button" title="Sair">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <!-- 1. DASHBOARD -->
+        <section id="view-dashboard">
+          <div class="page-head">
+            <div>
+              <h1 class="page-title">Dashboard</h1>
+              <p class="page-sub">Resumo geral dos seus links, PIX gerados e confirmações.</p>
+            </div>
+            <button class="btn btn-primary" type="button" onclick="irParaNovoSite()">+ Criar novo site</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Cliques nos planos</div>
+              <div class="kpi-val" id="kpiClicks">0</div>
+              <div class="kpi-hint">Cliques para abrir o checkout</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">PIX Gerados</div>
+              <div class="kpi-val" id="kpiPixGen">0</div>
+              <div class="kpi-hint">Cobranças criadas na WiinPay</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">PIX Confirmados</div>
+              <div class="kpi-val" id="kpiPixPaid">0</div>
+              <div class="kpi-hint">Pagamentos aprovados</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Faturamento</div>
+              <div class="kpi-val" id="kpiRevenue">R$ 0,00</div>
+              <div class="kpi-hint" id="kpiConversion">Conversão: 0%</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Meus Sites Publicados</span>
+              <span style="font-size:12px;color:var(--muted)" id="dashSitesCount">0 sites</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Modelo</th><th>Link</th><th>Status</th><th>Ações</th></tr>
+                </thead>
+                <tbody id="dashSitesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. CRIAÇÃO DE SITES -->
+        <section id="view-builder" class="hidden">
+          <div class="page-head">
+            <div>
+              <h1 class="page-title">Criação de Sites</h1>
+              <p class="page-sub">Personalize todos os detalhes do modelo e publique no seu link próprio.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <select class="form-select" id="siteSelector" style="width:auto;min-width:190px"></select>
+              <button class="btn btn-secondary" type="button" id="btnNewSite">+ Novo Site</button>
+              <button class="btn btn-primary" type="button" id="btnSaveSite">Salvar e Publicar</button>
+            </div>
+          </div>
+
+          <div class="editor-tabs" id="editorTabs">
+            <button class="editor-tab active" data-etab="perfil" type="button">Perfil & Bio</button>
+            <button class="editor-tab" data-etab="planos" type="button">Planos & Emojis</button>
+            <button class="editor-tab" data-etab="posts" type="button">Postagens</button>
+            <button class="editor-tab" data-etab="midias" type="button">Área de Mídias</button>
+            <button class="editor-tab" data-etab="pos" type="button">Pós-Pagamento</button>
+          </div>
+
+          <!-- Sub-aba Perfil -->
+          <div class="card" id="etab-perfil">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Link do site (subdomínio/rota)</label>
+                <div class="input-prefix-wrap">
+                  <span class="input-prefix">souprivacy.com/</span>
+                  <input id="edSlug" type="text" placeholder="seunome">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Nome de exibição</label>
+                <input class="form-input" id="edName" type="text" placeholder="Ex: Gabizinha Costa">
+              </div>
+              <div class="form-group">
+                <label class="form-label">@ Usuário</label>
+                <input class="form-input" id="edHandle" type="text" placeholder="@gabizinhacosta">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Status</label>
+                <select class="form-select" id="edPublished">
+                  <option value="true">Publicado (online)</option>
+                  <option value="false">Rascunho (oculto)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Foto de Perfil (Capa de Perfil)</label>
+                <div class="upload-box">
+                  <img class="upload-preview round" id="prevAvatar" src="/exclusiivip/images/perfil.webp" alt="">
+                  <div style="flex:1;min-width:0">
+                    <input class="form-input" id="edAvatarUrl" type="text" placeholder="URL da imagem" style="margin-bottom:6px">
+                    <input type="file" accept="image/*" id="fileAvatar" style="font-size:12px">
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Banner do Perfil</label>
+                <div class="upload-box">
+                  <img class="upload-preview" id="prevBanner" src="/exclusiivip/images/banner.webp" alt="">
+                  <div style="flex:1;min-width:0">
+                    <input class="form-input" id="edBannerUrl" type="text" placeholder="URL do banner" style="margin-bottom:6px">
+                    <input type="file" accept="image/*" id="fileBanner" style="font-size:12px">
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label class="form-label">Descrição (Bio)</label>
+                <textarea class="form-textarea" id="edBio"></textarea>
+              </div>
+
+              <div class="form-group full">
+                <div class="toggle-row">
+                  <div class="toggle-info">
+                    <div class="toggle-title">Manter emojis na descrição e legendas</div>
+                    <div class="toggle-desc">Desative para remover automaticamente os emojis embutidos na bio e nas postagens.</div>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="edKeepBioEmojis" checked><span class="slider"></span></label>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Total de Fotos (abaixo do banner)</label>
+                <input class="form-input" id="edStatPhotos" type="number" min="0">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Total de Vídeos (abaixo do banner)</label>
+                <input class="form-input" id="edStatVideos" type="number" min="0">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Total de Assinantes (abaixo do banner)</label>
+                <input class="form-input" id="edStatSubs" type="number" min="0">
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-aba Planos -->
+          <div class="card hidden" id="etab-planos">
+            <div class="form-grid" style="margin-bottom:14px">
+              <div class="form-group">
+                <label class="form-label">Título da 1ª seção de assinaturas</label>
+                <input class="form-input" id="edSecTitle1" type="text" placeholder="Assinaturas">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Título da 2ª seção de assinaturas</label>
+                <input class="form-input" id="edSecTitle2" type="text" placeholder="Assinaturas Especiais">
+              </div>
+              <div class="form-group full">
+                <div class="toggle-row">
+                  <div class="toggle-info">
+                    <div class="toggle-title">Manter emojis nos botões de planos</div>
+                    <div class="toggle-desc">Exibe ou oculta os ícones/emojis embutidos no HTML dos planos e do checkout.</div>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="edKeepPlanEmojis" checked><span class="slider"></span></label>
+                </div>
+              </div>
+            </div>
+
+            <div class="item-card">
+              <div class="item-card-head"><span class="item-card-title">Plano 1 (Principal)</span></div>
+              <div class="form-grid">
+                <div class="form-group"><label class="form-label">Nome do plano</label><input class="form-input" id="edPlanMensalLabel" type="text"></div>
+                <div class="form-group"><label class="form-label">Valor (R$)</label><input class="form-input" id="edPlanMensalPrice" type="number" step="0.01" min="3"></div>
+              </div>
+            </div>
+            <div class="item-card">
+              <div class="item-card-head"><span class="item-card-title">Plano 2 (Especial 1)</span></div>
+              <div class="form-grid">
+                <div class="form-group"><label class="form-label">Nome do plano</label><input class="form-input" id="edPlanTrimestralLabel" type="text"></div>
+                <div class="form-group"><label class="form-label">Valor (R$)</label><input class="form-input" id="edPlanTrimestralPrice" type="number" step="0.01" min="3"></div>
+              </div>
+            </div>
+            <div class="item-card">
+              <div class="item-card-head"><span class="item-card-title">Plano 3 (Especial 2)</span></div>
+              <div class="form-grid">
+                <div class="form-group"><label class="form-label">Nome do plano</label><input class="form-input" id="edPlanSemestralLabel" type="text"></div>
+                <div class="form-group"><label class="form-label">Valor (R$)</label><input class="form-input" id="edPlanSemestralPrice" type="number" step="0.01" min="3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-aba Postagens -->
+          <div class="card hidden" id="etab-posts">
+            <div class="form-grid" style="margin-bottom:16px">
+              <div class="form-group">
+                <label class="form-label">Total de Postagens (aba)</label>
+                <input class="form-input" id="edTotalPosts" type="number" min="0">
+              </div>
+              <div class="form-group" style="justify-content:flex-end">
+                <button class="btn btn-secondary" type="button" id="btnAddPost">+ Adicionar Postagem</button>
+              </div>
+            </div>
+            <div id="postsEditorList"></div>
+          </div>
+
+          <!-- Sub-aba Área de Mídias -->
+          <div class="card hidden" id="etab-midias">
+            <div class="form-grid" style="margin-bottom:16px">
+              <div class="form-group">
+                <label class="form-label">Total de Mídias (aba)</label>
+                <input class="form-input" id="edTotalMedia" type="number" min="0">
+              </div>
+              <div class="form-group full">
+                <div class="toggle-row">
+                  <div class="toggle-info">
+                    <div class="toggle-title">Ativar mídias padrão do site</div>
+                    <div class="toggle-desc">Quando ativado, exibe automaticamente as 18 mídias padrão do modelo. Desative para editar cada mídia manualmente.</div>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="edUseDefaultMedia" checked><span class="slider"></span></label>
+                </div>
+              </div>
+            </div>
+            <div id="customMediaSection" class="hidden">
+              <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+                <button class="btn btn-secondary btn-sm" type="button" id="btnAddMedia">+ Adicionar Mídia</button>
+              </div>
+              <div id="mediaEditorList"></div>
+            </div>
+          </div>
+
+          <!-- Sub-aba Pós-Pagamento -->
+          <div class="card hidden" id="etab-pos">
+            <div class="toggle-row" style="margin-bottom:16px">
+              <div class="toggle-info">
+                <div class="toggle-title">Personalizar tela de pós-pagamento</div>
+                <div class="toggle-desc">Desativado: mantém o padrão (WhatsApp / E-mail / Site + etapa PIX). Ativado: personalize textos e link de destino.</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="edCustomPostPay"><span class="slider"></span></label>
+            </div>
+            <div id="customPostPayFields" class="form-grid hidden">
+              <div class="form-group">
+                <label class="form-label">Título do pós-pagamento</label>
+                <input class="form-input" id="edPpTitle" type="text" placeholder="Pagamento confirmado!">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Subtítulo</label>
+                <input class="form-input" id="edPpSub" type="text" placeholder="Escolha onde deseja receber os conteúdos:">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Texto do botão</label>
+                <input class="form-input" id="edPpBtn" type="text" placeholder="Continuar">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Link de redirecionamento final</label>
+                <input class="form-input" id="edPpRedirect" type="url" placeholder="https://www.souprivacy.com">
+              </div>
+              <div class="form-group full">
+                <div class="toggle-row">
+                  <div class="toggle-info">
+                    <div class="toggle-title">Ativar etapa de pagamento adicional (R$ 12,00)</div>
+                    <div class="toggle-desc">Se desativado, o cliente é redirecionado diretamente após escolher a forma de entrega.</div>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="edPpExtraStep" checked><span class="slider"></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. GATEWAY -->
+        <section id="view-gateway" class="hidden">
+          <div class="page-head">
+            <div>
+              <h1 class="page-title">Gateway de Pagamento</h1>
+              <p class="page-sub">Configure sua chave de API para gerar cobranças PIX nos seus sites.</p>
+            </div>
+          </div>
+
+          <div class="card" style="max-width:560px">
+            <div class="card-title">
+              <span>WiinPay (PIX Instantâneo)</span>
+              <span class="status-pill approved" style="margin:0">Disponível</span>
+            </div>
+            <div class="form-group" style="margin-bottom:14px">
+              <label class="form-label">Sua API Key da WiinPay</label>
+              <input class="form-input" id="gwApiKey" type="text" placeholder="Cole aqui sua api_key da WiinPay">
+            </div>
+            <div class="form-group" style="margin-bottom:16px">
+              <label class="form-label">URL de Webhook (configurada automaticamente)</label>
+              <input class="form-input" id="gwWebhookUrl" type="text" readonly style="background:var(--surface-soft);color:var(--muted)">
+            </div>
+            <button class="btn btn-primary" type="button" id="btnSaveGateway">Salvar Chave WiinPay</button>
+          </div>
+        </section>
+
+        <!-- 4. MÉTRICAS EM TEMPO REAL -->
+        <section id="view-metrics" class="hidden">
+          <div class="page-head">
+            <div>
+              <h1 class="page-title"><span class="live-dot"></span>Métricas em Tempo Real</h1>
+              <p class="page-sub">Acompanhe visualizações, cliques e pagamentos PIX ao vivo.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select class="form-select" id="metricsSiteFilter" style="width:auto;min-width:180px">
+                <option value="all">Todos os sites</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" type="button" id="btnRefreshMetrics">Atualizar</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Visualizações</div><div class="kpi-val" id="mViews">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Cliques nos Planos</div><div class="kpi-val" id="mClicks">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">PIX Gerados</div><div class="kpi-val" id="mPixGen">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">PIX Confirmados</div><div class="kpi-val" id="mPixPaid">0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Eventos Recentes</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Horário</th><th>Evento</th><th>Site</th><th>Plano</th><th>Valor</th></tr></thead>
+                <tbody id="metricsEventsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. ADMINISTRAÇÃO (APENAS ADMIN) -->
+        <section id="view-admin" class="hidden">
+          <div class="page-head">
+            <div>
+              <h1 class="page-title">Administração</h1>
+              <p class="page-sub">Aprove novos usuários (Gmail) e acompanhe as métricas individuais da plataforma.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" id="btnRefreshAdmin">Atualizar lista</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Total de Usuários</div><div class="kpi-val" id="admTotalUsers">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Aguardando Aprovação</div><div class="kpi-val" id="admPendingUsers">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">Usuários Aprovados</div><div class="kpi-val" id="admApprovedUsers">0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Usuários e Métricas</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Usuário</th><th>Gmail</th><th>Status</th><th>Sites</th><th>Cliques</th><th>PIX Ger.</th><th>PIX Pagos</th><th>Faturamento</th><th>Ações</th></tr>
+                </thead>
+                <tbody id="adminUsersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="adminToast"></div>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

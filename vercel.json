@@ -1,3 +1,9 @@
 {
-  "trailingSlash": true
+  "trailingSlash": true,
+  "rewrites": [
+    {
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|api|supabase|site\\.html|favicon\\.ico)[^/.]+)/?",
+      "destination": "/site.html"
+    }
+  ]
 }
