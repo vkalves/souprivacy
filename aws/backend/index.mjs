@@ -1,0 +1,507 @@
+import crypto from 'node:crypto';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import {
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  UpdateCommand,
+  QueryCommand,
+  ScanCommand
+} from '@aws-sdk/lib-dynamodb';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+const REGION = process.env.AWS_REGION || 'us-east-1';
+const PROFILES_TABLE = process.env.PROFILES_TABLE || 'SouPrivacyProfiles';
+const GATEWAYS_TABLE = process.env.GATEWAYS_TABLE || 'SouPrivacyGateways';
+const SITES_TABLE = process.env.SITES_TABLE || 'SouPrivacySites';
+const ANALYTICS_TABLE = process.env.ANALYTICS_TABLE || 'SouPrivacyAnalytics';
+const MEDIA_BUCKET = process.env.MEDIA_BUCKET || '';
+const USER_POOL_ID = process.env.COGNITO_USER_POOL_ID || '';
+const CLIENT_ID = process.env.COGNITO_CLIENT_ID || '';
+const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'valdickalves19@gmail.com').toLowerCase();
+
+const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
+const DEFAULT_WIINPAY_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
+const PLAN_PRICES = { mensal: 25.00, trimestral: 45.00, semestral: 80.00, extra12: 12.00 };
+
+const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }));
+const s3 = new S3Client({ region: REGION });
+const memPayments = new Map();
+let cachedJwks = null;
+
+function json(statusCode, data) {
+  return {
+    statusCode,
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Cache-Control': 'no-store'
+    },
+    body: JSON.stringify(data)
+  };
+}
+
+function b64urlDecode(str) {
+  const pad = '='.repeat((4 - (str.length % 4)) % 4);
+  return Buffer.from(str.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
+}
+
+async function verifyCognitoJwt(authHeader) {
+  const token = String(authHeader || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token || !USER_POOL_ID) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  const header = JSON.parse(b64urlDecode(parts[0]).toString('utf8'));
+  const payload = JSON.parse(b64urlDecode(parts[1]).toString('utf8'));
+  if (!payload.sub || !payload.exp || Date.now() / 1000 > payload.exp) return null;
+
+  if (!cachedJwks) {
+    const jwksUrl = `https://cognito-idp.${REGION}.amazonaws.com/${USER_POOL_ID}/.well-known/jwks.json`;
+    const r = await fetch(jwksUrl);
+    if (!r.ok) return null;
+    cachedJwks = await r.json();
+  }
+
+  const jwk = (cachedJwks.keys || []).find((k) => k.kid === header.kid);
+  if (!jwk) return null;
+
+  const pubKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const valid = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    pubKey,
+    b64urlDecode(parts[2])
+  );
+  return valid ? payload : null;
+}
+
+async function ensureProfile(jwt) {
+  const userId = jwt.sub;
+  const email = String(jwt.email || '').toLowerCase();
+  const existing = await ddb.send(new GetCommand({ TableName: PROFILES_TABLE, Key: { userId } }));
+  if (existing.Item) return existing.Item;
+
+  const isAdmin = email && email === SUPER_ADMIN_EMAIL;
+  const item = {
+    userId,
+    email,
+    full_name: jwt.name || email.split('@')[0] || 'Usuário',
+    role: isAdmin ? 'admin' : 'user',
+    status: isAdmin ? 'approved' : 'pending',
+    created_at: new Date().toISOString()
+  };
+  await ddb.send(new PutCommand({ TableName: PROFILES_TABLE, Item: item }));
+  return item;
+}
+
+export async function handler(event) {
+  const method = event.requestContext?.http?.method || event.httpMethod || 'GET';
+  const path = (event.rawPath || event.path || '').replace(/^\/+/, '/');
+  const query = event.queryStringParameters || {};
+  const headers = event.headers || {};
+
+  if (method === 'OPTIONS') return json(204, {});
+
+  let body = {};
+  if (event.body) {
+    try {
+      const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+      body = JSON.parse(raw);
+    } catch {}
+  }
+
+  try {
+    // 1. Config pública
+    if (path === '/api/config' && method === 'GET') {
+      return json(200, {
+        configured: Boolean(USER_POOL_ID && CLIENT_ID),
+        provider: 'aws',
+        region: REGION,
+        cognitoUserPoolId: USER_POOL_ID,
+        cognitoClientId: CLIENT_ID
+      });
+    }
+
+    // 2. Site público por slug
+    if (path === '/api/site' && method === 'GET') {
+      const slug = String(query.slug || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+      if (!slug) return json(400, { error: 'Slug inválido.' });
+      const res = await ddb.send(new QueryCommand({
+        TableName: SITES_TABLE,
+        IndexName: 'SlugIndex',
+        KeyConditionExpression: 'slug = :s',
+        ExpressionAttributeValues: { ':s': slug },
+        Limit: 1
+      }));
+      const site = res.Items?.[0];
+      if (!site || site.is_published === false) return json(404, { error: 'Site não encontrado.' });
+      return json(200, { id: site.siteId, user_id: site.userId, slug: site.slug, config: site.config });
+    }
+
+    // 3. Analytics público (pageview / click)
+    if (path === '/api/track' && method === 'POST') {
+      const eventType = String(body.event_type || '');
+      if (!['pageview', 'click'].includes(eventType)) return json(400, { error: 'Evento inválido.' });
+      let siteId = body.site_id || null;
+      let userId = body.user_id || null;
+      if ((!siteId || !userId) && body.slug) {
+        const res = await ddb.send(new QueryCommand({
+          TableName: SITES_TABLE,
+          IndexName: 'SlugIndex',
+          KeyConditionExpression: 'slug = :s',
+          ExpressionAttributeValues: { ':s': String(body.slug).toLowerCase() },
+          Limit: 1
+        }));
+        if (res.Items?.[0]) {
+          siteId = res.Items[0].siteId;
+          userId = res.Items[0].userId;
+        }
+      }
+      if (siteId && userId) {
+        const now = new Date().toISOString();
+        await ddb.send(new PutCommand({
+          TableName: ANALYTICS_TABLE,
+          Item: {
+            userId,
+            createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
+            siteId,
+            event_type: eventType,
+            plan_key: body.plan_key || null,
+            amount: body.amount ? Number(body.amount) : null,
+            created_at: now
+          }
+        }));
+      }
+      return json(200, { ok: true });
+    }
+
+    // 4. Criar PIX (WiinPay)
+    if (path === '/api/pix' && method === 'POST') {
+      const planoKey = String(body.plano || '').trim();
+      const slug = String(body.slug || '').trim().toLowerCase();
+      let apiKey = process.env.WIINPAY_API_KEY || DEFAULT_WIINPAY_KEY;
+      let siteId = body.site_id || null;
+      let userId = null;
+      let amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
+        ? PLAN_PRICES[planoKey]
+        : Number(body.amount || body.value || 0);
+
+      if (slug || siteId) {
+        let site = null;
+        if (siteId) {
+          const r = await ddb.send(new GetCommand({ TableName: SITES_TABLE, Key: { siteId } }));
+          site = r.Item;
+        } else {
+          const r = await ddb.send(new QueryCommand({
+            TableName: SITES_TABLE,
+            IndexName: 'SlugIndex',
+            KeyConditionExpression: 'slug = :s',
+            ExpressionAttributeValues: { ':s': slug },
+            Limit: 1
+          }));
+          site = r.Items?.[0];
+        }
+        if (site) {
+          siteId = site.siteId;
+          userId = site.userId;
+          if (planoKey === 'extra12') {
+            const customExtra = Number(site.config?.postPayment?.extraAmount);
+            amount = Number.isFinite(customExtra) && customExtra >= 3 ? customExtra : 12.00;
+          } else if (planoKey && site.config?.plans?.[planoKey]?.price) {
+            amount = Number(site.config.plans[planoKey].price);
+          }
+          const gw = await ddb.send(new GetCommand({
+            TableName: GATEWAYS_TABLE,
+            Key: { userId, provider: 'wiinpay' }
+          }));
+          if (gw.Item?.api_key) apiKey = gw.Item.api_key;
+        }
+      }
+
+      if (!Number.isFinite(amount) || amount < 3) {
+        return json(400, { error: 'Valor inválido (mínimo R$ 3,00).' });
+      }
+
+      const host = headers.host || headers.Host || '';
+      const webhookUrl = host ? `https://${host}/api/webhook` : undefined;
+      const wpRes = await fetch(WIINPAY_API_URL, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          api_key: apiKey,
+          value: Number(amount.toFixed(2)),
+          name: String(body.name || 'Assinante Privacy').slice(0, 100),
+          email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
+          description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
+          ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
+          metadata: { external_id: body.external_id || `sub_${Date.now()}`, plano: planoKey, slug }
+        })
+      });
+
+      const wpData = await wpRes.json().catch(() => ({}));
+      if (!wpRes.ok || !wpData?.data?.qr_code) {
+        return json(wpRes.status || 502, { error: wpData?.error?.message || 'Erro ao gerar PIX na WiinPay.' });
+      }
+
+      const paymentId = String(wpData.data.paymentId || body.external_id || `wp_${Date.now()}`);
+      memPayments.set(paymentId, { status: 'pending', amount, siteId, userId, plano: planoKey });
+
+      if (siteId && userId) {
+        const now = new Date().toISOString();
+        await ddb.send(new PutCommand({
+          TableName: ANALYTICS_TABLE,
+          Item: {
+            userId,
+            createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
+            siteId,
+            event_type: 'pix_generated',
+            plan_key: planoKey || null,
+            amount,
+            txId: paymentId,
+            created_at: now
+          }
+        }));
+      }
+
+      return json(200, {
+        transaction_id: paymentId,
+        paymentId,
+        pix_copia_cola: wpData.data.qr_code,
+        qr_code: wpData.data.qr_code,
+        status: 'pending'
+      });
+    }
+
+    // 5. Webhook WiinPay
+    if (path === '/api/webhook' && method === 'POST') {
+      const paymentId = String(body.paymentId || body.payment_id || body.id || body.data?.paymentId || '').trim();
+      const rawStatus = String(body.status || body.data?.status || body.event || '').toLowerCase();
+      const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid'].includes(rawStatus) || body.paid === true;
+
+      if (paymentId && isPaid) {
+        const existing = memPayments.get(paymentId) || {};
+        memPayments.set(paymentId, { ...existing, status: 'paid' });
+
+        const q = await ddb.send(new QueryCommand({
+          TableName: ANALYTICS_TABLE,
+          IndexName: 'TxIndex',
+          KeyConditionExpression: 'txId = :tx',
+          ExpressionAttributeValues: { ':tx': paymentId }
+        }));
+        const events = q.Items || [];
+        const alreadyPaid = events.some((e) => e.event_type === 'pix_paid');
+        const gen = events.find((e) => e.event_type === 'pix_generated');
+        if (gen && !alreadyPaid) {
+          const now = new Date().toISOString();
+          await ddb.send(new PutCommand({
+            TableName: ANALYTICS_TABLE,
+            Item: {
+              userId: gen.userId,
+              createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
+              siteId: gen.siteId,
+              event_type: 'pix_paid',
+              plan_key: gen.plan_key || null,
+              amount: gen.amount || 0,
+              txId: paymentId,
+              created_at: now
+            }
+          }));
+        }
+      }
+      return json(200, { received: true });
+    }
+
+    // 6. Check PIX status
+    if (path === '/api/check-pix' && method === 'GET') {
+      const id = String(query.id || '').trim();
+      if (!id) return json(400, { error: 'Missing id' });
+      if (memPayments.get(id)?.status === 'paid') return json(200, { transaction_id: id, status: 'paid' });
+
+      const q = await ddb.send(new QueryCommand({
+        TableName: ANALYTICS_TABLE,
+        IndexName: 'TxIndex',
+        KeyConditionExpression: 'txId = :tx',
+        ExpressionAttributeValues: { ':tx': id }
+      }));
+      const isPaid = (q.Items || []).some((e) => e.event_type === 'pix_paid');
+      return json(200, { transaction_id: id, status: isPaid ? 'paid' : 'pending' });
+    }
+
+    // ---------- Rotas Autenticadas (Cognito JWT) ----------
+    const jwt = await verifyCognitoJwt(headers.authorization || headers.Authorization);
+    if (!jwt) return json(401, { error: 'Não autenticado.' });
+
+    const profile = await ensureProfile(jwt);
+
+    if (path === '/api/my/profile' && method === 'GET') {
+      return json(200, { profile });
+    }
+
+    if (profile.status !== 'approved') {
+      return json(403, { error: 'Usuário aguardando aprovação.', profile });
+    }
+
+    // Meus Sites
+    if (path === '/api/my/sites' && method === 'GET') {
+      const r = await ddb.send(new QueryCommand({
+        TableName: SITES_TABLE,
+        IndexName: 'UserIndex',
+        KeyConditionExpression: 'userId = :u',
+        ExpressionAttributeValues: { ':u': profile.userId }
+      }));
+      const items = (r.Items || []).map((s) => ({
+        id: s.siteId,
+        user_id: s.userId,
+        slug: s.slug,
+        config: s.config,
+        is_published: s.is_published,
+        created_at: s.created_at,
+        updated_at: s.updated_at
+      }));
+      return json(200, { sites: items });
+    }
+
+    if (path === '/api/my/sites' && method === 'POST') {
+      const slug = String(body.slug || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+      if (!slug) return json(400, { error: 'Slug inválido.' });
+
+      // Verifica colisão de slug
+      const slugCheck = await ddb.send(new QueryCommand({
+        TableName: SITES_TABLE,
+        IndexName: 'SlugIndex',
+        KeyConditionExpression: 'slug = :s',
+        ExpressionAttributeValues: { ':s': slug },
+        Limit: 1
+      }));
+      const conflict = slugCheck.Items?.[0];
+      if (conflict && conflict.siteId !== body.id) {
+        return json(409, { error: 'Este link já está em uso por outro modelo.' });
+      }
+
+      const siteId = body.id || crypto.randomUUID();
+      const now = new Date().toISOString();
+      const item = {
+        siteId,
+        userId: profile.userId,
+        slug,
+        config: body.config || {},
+        is_published: body.is_published !== false,
+        created_at: body.created_at || now,
+        updated_at: now
+      };
+      await ddb.send(new PutCommand({ TableName: SITES_TABLE, Item: item }));
+      return json(200, { site: { id: item.siteId, user_id: item.userId, ...item } });
+    }
+
+    // Meu Gateway (WiinPay)
+    if (path === '/api/my/gateway' && method === 'GET') {
+      const r = await ddb.send(new GetCommand({
+        TableName: GATEWAYS_TABLE,
+        Key: { userId: profile.userId, provider: 'wiinpay' }
+      }));
+      return json(200, { api_key: r.Item?.api_key || '' });
+    }
+
+    if (path === '/api/my/gateway' && method === 'POST') {
+      const apiKey = String(body.api_key || '').trim();
+      if (!apiKey) return json(400, { error: 'API Key obrigatória.' });
+      await ddb.send(new PutCommand({
+        TableName: GATEWAYS_TABLE,
+        Item: {
+          userId: profile.userId,
+          provider: 'wiinpay',
+          api_key: apiKey,
+          is_active: true,
+          updated_at: new Date().toISOString()
+        }
+      }));
+      return json(200, { ok: true });
+    }
+
+    // Minhas Métricas
+    if (path === '/api/my/metrics' && method === 'GET') {
+      const r = await ddb.send(new QueryCommand({
+        TableName: ANALYTICS_TABLE,
+        KeyConditionExpression: 'userId = :u',
+        ExpressionAttributeValues: { ':u': profile.userId },
+        ScanIndexForward: false,
+        Limit: 500
+      }));
+      return json(200, { events: r.Items || [] });
+    }
+
+    // Upload URL para S3 (Presigned PUT)
+    if (path === '/api/my/upload-url' && method === 'POST') {
+      if (!MEDIA_BUCKET) return json(500, { error: 'Bucket S3 não configurado.' });
+      const ext = String(body.ext || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const contentType = String(body.contentType || 'image/jpeg');
+      const key = `uploads/${profile.userId}/${Date.now()}_${crypto.randomUUID().slice(0, 6)}.${ext}`;
+      const uploadUrl = await getSignedUrl(
+        s3,
+        new PutObjectCommand({ Bucket: MEDIA_BUCKET, Key: key, ContentType: contentType }),
+        { expiresIn: 300 }
+      );
+      const publicUrl = `https://${MEDIA_BUCKET}.s3.${REGION}.amazonaws.com/${key}`;
+      return json(200, { uploadUrl, publicUrl });
+    }
+
+    // Super Admin
+    if (path === '/api/admin') {
+      if (profile.role !== 'admin') return json(403, { error: 'Acesso restrito a administradores.' });
+
+      if (method === 'GET') {
+        const [uRes, sRes, aRes] = await Promise.all([
+          ddb.send(new ScanCommand({ TableName: PROFILES_TABLE })),
+          ddb.send(new ScanCommand({ TableName: SITES_TABLE })),
+          ddb.send(new ScanCommand({ TableName: ANALYTICS_TABLE }))
+        ]);
+        const users = (uRes.Items || []).map((u) => ({ ...u, id: u.userId }));
+        const sites = sRes.Items || [];
+        const events = aRes.Items || [];
+        const metricsByUser = {};
+        users.forEach((u) => {
+          metricsByUser[u.userId] = { sites: 0, pageviews: 0, clicks: 0, pix_generated: 0, pix_paid: 0, revenue: 0 };
+        });
+        sites.forEach((s) => {
+          if (metricsByUser[s.userId]) metricsByUser[s.userId].sites += 1;
+        });
+        events.forEach((ev) => {
+          const m = metricsByUser[ev.userId];
+          if (!m) return;
+          if (ev.event_type === 'pageview') m.pageviews += 1;
+          else if (ev.event_type === 'click') m.clicks += 1;
+          else if (ev.event_type === 'pix_generated') m.pix_generated += 1;
+          else if (ev.event_type === 'pix_paid') {
+            m.pix_paid += 1;
+            m.revenue += Number(ev.amount || 0);
+          }
+        });
+        return json(200, { users, metricsByUser });
+      }
+
+      if (method === 'POST') {
+        const targetId = String(body.user_id || '').trim();
+        const status = String(body.status || '').trim();
+        if (!targetId || !['approved', 'rejected', 'pending'].includes(status)) {
+          return json(400, { error: 'Parâmetros inválidos.' });
+        }
+        await ddb.send(new UpdateCommand({
+          TableName: PROFILES_TABLE,
+          Key: { userId: targetId },
+          UpdateExpression: 'SET #st = :s',
+          ExpressionAttributeNames: { '#st': 'status' },
+          ExpressionAttributeValues: { ':s': status }
+        }));
+        return json(200, { ok: true });
+      }
+    }
+
+    return json(404, { error: 'Rota não encontrada.' });
+  } catch (err) {
+    return json(500, { error: err?.message || 'Erro interno no servidor AWS.' });
+  }
+}

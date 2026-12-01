@@ -1,6 +1,7 @@
 // Vercel Serverless Function — Cria pagamento PIX via WiinPay API v2
 // Suporta tanto o site padrão (/exclusiivip) quanto sites criados no Admin (por slug/site_id)
 import { getSupabaseEnv, sbFetch } from './_supabase.js';
+import { forwardToAwsIfSet } from './_awsProxy.js';
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
 const DEFAULT_API_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
@@ -20,6 +21,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
+  if (await forwardToAwsIfSet(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {

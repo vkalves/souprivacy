@@ -1,10 +1,12 @@
 // Vercel Serverless Function — Webhook da WiinPay para atualização de status PIX
 import { getSupabaseEnv, sbFetch } from './_supabase.js';
+import { forwardToAwsIfSet } from './_awsProxy.js';
 
 global.__wiinpayPayments = global.__wiinpayPayments || new Map();
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
+  if (await forwardToAwsIfSet(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {

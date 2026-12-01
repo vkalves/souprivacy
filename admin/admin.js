@@ -1,15 +1,16 @@
 (function () {
   'use strict';
 
-  let sb = null;
-  let session = null;
+  let awsCfg = null; // { provider: 'aws', apiBase, region, cognitoClientId, cognitoUserPoolId }
+  let idToken = localStorage.getItem('sp_aws_id_token') || '';
   let profile = null;
   let mySites = [];
   let myEvents = [];
   let currentSiteId = null;
   let editorPosts = [];
   let editorMedia = [];
-  let realtimeChannel = null;
+  let metricsTimer = null;
+  let pendingVerifyEmail = '';
 
   const $ = (id) => document.getElementById(id);
 
@@ -81,7 +82,40 @@
     };
   }
 
-  let authMode = 'login'; // 'login' | 'signup'
+  // ---------- AWS Cognito IDP Helper ----------
+  async function cognitoCall(action, payload) {
+    const endpoint = `https://cognito-idp.${awsCfg.region}.amazonaws.com/`;
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-amz-json-1.1',
+        'X-Amz-Target': `AWSCognitoIdentityProviderService.${action}`
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(data.message || data.__type || 'Erro na autenticação AWS.');
+    }
+    return data;
+  }
+
+  async function apiFetch(path, { method = 'GET', body } = {}) {
+    const base = awsCfg?.apiBase || '';
+    const r = await fetch(`${base}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+  }
+
+  // ---------- Auth UI ----------
+  let authMode = 'login';
 
   function setAuthFeedback(msg, isError) {
     const el = $('authFeedback');
@@ -102,7 +136,8 @@
     $('tabLoginMode').classList.toggle('active', mode === 'login');
     $('tabSignupMode').classList.toggle('active', mode === 'signup');
     $('authNameWrap').classList.toggle('hidden', mode !== 'signup');
-    $('btnAuthSubmit').textContent = mode === 'signup' ? 'Criar conta e enviar link' : 'Entrar';
+    $('btnAuthSubmit').textContent = mode === 'signup' ? 'Criar conta e enviar código' : 'Entrar';
+    $('authVerifyWrap').classList.add('hidden');
     setAuthFeedback('');
   }
 
@@ -110,8 +145,9 @@
   async function init() {
     $('tabLoginMode').addEventListener('click', () => setAuthMode('login'));
     $('tabSignupMode').addEventListener('click', () => setAuthMode('signup'));
-    $('authForm').addEventListener('submit', handleEmailAuthSubmit);
-    $('btnMagicLink').addEventListener('click', sendMagicLink);
+    $('authForm').addEventListener('submit', handleAuthSubmit);
+    $('authVerifyWrap').addEventListener('submit', handleVerifyCode);
+    $('btnResendCode').addEventListener('click', handleResendCode);
     $('btnLogout').addEventListener('click', logout);
     $('btnPendingLogout').addEventListener('click', logout);
     $('btnMobileLogout').addEventListener('click', logout);
@@ -122,40 +158,30 @@
     try {
       const cfgRes = await fetch('/api/config');
       const cfg = await cfgRes.json();
-      if (!cfg.configured || !cfg.supabaseUrl || !cfg.supabaseAnonKey) {
+      if (!cfg.configured || cfg.provider !== 'aws') {
         $('setupWarning').classList.remove('hidden');
         $('btnAuthSubmit').disabled = true;
-        $('btnMagicLink').disabled = true;
         return;
       }
-      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      awsCfg = cfg;
     } catch (e) {
       $('setupWarning').classList.remove('hidden');
       return;
     }
 
-    const { data } = await sb.auth.getSession();
-    session = data?.session || null;
-
-    sb.auth.onAuthStateChange((_event, newSession) => {
-      session = newSession;
-      if (session) loadProfileAndBoot();
-      else showAuthScreen();
-    });
-
-    if (session) {
+    if (idToken) {
       await loadProfileAndBoot();
     } else {
       showAuthScreen();
     }
   }
 
-  async function handleEmailAuthSubmit(e) {
+  async function handleAuthSubmit(e) {
     e.preventDefault();
-    if (!sb) return;
+    if (!awsCfg) return;
     setAuthFeedback('');
 
-    const email = $('authEmail').value.trim();
+    const email = $('authEmail').value.trim().toLowerCase();
     const password = $('authPassword').value;
     const fullName = $('authName').value.trim();
     const btn = $('btnAuthSubmit');
@@ -163,59 +189,152 @@
 
     try {
       if (authMode === 'signup') {
-        const { data, error } = await sb.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin + '/admin/',
-            data: { full_name: fullName || email.split('@')[0] }
-          }
+        await cognitoCall('SignUp', {
+          ClientId: awsCfg.cognitoClientId,
+          Username: email,
+          Password: password,
+          UserAttributes: [
+            { Name: 'email', Value: email },
+            { Name: 'name', Value: fullName || email.split('@')[0] }
+          ]
         });
-        if (error) {
-          setAuthFeedback('Erro ao cadastrar: ' + error.message, true);
-        } else if (data?.session) {
-          setAuthFeedback('Conta criada e confirmada!', false);
-        } else {
-          setAuthFeedback(`Link de verificação enviado para ${email}! Abra seu e-mail e clique no link para confirmar.`, false);
-        }
+        pendingVerifyEmail = email;
+        $('authVerifyWrap').classList.remove('hidden');
+        setAuthFeedback(`Enviamos um código de verificação para ${email}. Digite o código abaixo para confirmar.`, false);
       } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) {
-          const msg = error.message.includes('Email not confirmed')
-            ? 'Seu e-mail ainda não foi confirmado. Clique no link enviado para sua caixa de entrada.'
-            : 'E-mail ou senha inválidos.';
-          setAuthFeedback(msg, true);
-        }
+        const res = await cognitoCall('InitiateAuth', {
+          AuthFlow: 'USER_PASSWORD_AUTH',
+          ClientId: awsCfg.cognitoClientId,
+          AuthParameters: { USERNAME: email, PASSWORD: password }
+        });
+        const token = res?.AuthenticationResult?.IdToken;
+        if (!token) throw new Error('Falha ao obter token de acesso.');
+        idToken = token;
+        localStorage.setItem('sp_aws_id_token', idToken);
+        await loadProfileAndBoot();
+      }
+    } catch (err) {
+      const msg = String(err.message || '');
+      if (msg.includes('User is not confirmed') || msg.includes('UserNotConfirmedException')) {
+        pendingVerifyEmail = email;
+        $('authVerifyWrap').classList.remove('hidden');
+        setAuthFeedback('Seu e-mail ainda não foi confirmado. Digite o código enviado ou clique em Reenviar código.', true);
+      } else if (msg.includes('UsernameExistsException')) {
+        setAuthFeedback('Este e-mail já possui cadastro. Faça login na aba Entrar.', true);
+      } else {
+        setAuthFeedback(msg || 'E-mail ou senha inválidos.', true);
       }
     } finally {
       btn.disabled = false;
-      btn.textContent = authMode === 'signup' ? 'Criar conta e enviar link' : 'Entrar';
+      btn.textContent = authMode === 'signup' ? 'Criar conta e enviar código' : 'Entrar';
     }
   }
 
-  async function sendMagicLink() {
-    if (!sb) return;
-    const email = $('authEmail').value.trim();
-    if (!email) {
-      setAuthFeedback('Digite seu e-mail acima para receber o link de acesso.', true);
-      $('authEmail').focus();
+  async function handleVerifyCode(e) {
+    e.preventDefault();
+    const email = pendingVerifyEmail || $('authEmail').value.trim().toLowerCase();
+    const code = $('authVerifyCode').value.trim();
+    if (!email || !code) {
+      setAuthFeedback('Informe o código de 6 dígitos enviado ao seu e-mail.', true);
       return;
     }
-    setAuthFeedback('Enviando link de verificação...', false);
-    const { error } = await sb.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin + '/admin/' }
-    });
-    if (error) {
-      setAuthFeedback('Erro ao enviar link: ' + error.message, true);
-    } else {
-      setAuthFeedback(`Link de acesso enviado para ${email}! Verifique sua caixa de entrada.`, false);
+    const btn = $('btnVerifyCode');
+    btn.disabled = true;
+    try {
+      await cognitoCall('ConfirmSignUp', {
+        ClientId: awsCfg.cognitoClientId,
+        Username: email,
+        ConfirmationCode: code
+      });
+      $('authVerifyWrap').classList.add('hidden');
+      setAuthMode('login');
+      setAuthFeedback('E-mail verificado com sucesso! Agora clique em Entrar.', false);
+    } catch (err) {
+      setAuthFeedback('Código inválido ou expirado: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
     }
   }
 
+  async function handleResendCode() {
+    const email = pendingVerifyEmail || $('authEmail').value.trim().toLowerCase();
+    if (!email) return;
+    try {
+      await cognitoCall('ResendConfirmationCode', {
+        ClientId: awsCfg.cognitoClientId,
+        Username: email
+      });
+      setAuthFeedback(`Novo código enviado para ${email}!`, false);
+    } catch (err) {
+      setAuthFeedback('Erro ao reenviar: ' + err.message, true);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('sp_aws_id_token');
+    idToken = '';
+    profile = null;
+    if (metricsTimer) { clearInterval(metricsTimer); metricsTimer = null; }
+    showAuthScreen();
+  }
+
+  function showAuthScreen() {
+    $('authScreen').classList.remove('hidden');
+    $('pendingScreen').classList.add('hidden');
+    $('appShell').classList.add('hidden');
+  }
+
+  async function loadProfileAndBoot() {
+    const res = await apiFetch('/api/my/profile');
+    if (res.status === 401) {
+      logout();
+      return;
+    }
+    profile = res.data?.profile || null;
+    if (!profile) {
+      showAuthScreen();
+      return;
+    }
+
+    if (profile.status !== 'approved') {
+      $('authScreen').classList.add('hidden');
+      $('appShell').classList.add('hidden');
+      $('pendingScreen').classList.remove('hidden');
+      $('pendingEmail').textContent = profile.email || '';
+      if (profile.status === 'rejected') {
+        $('pendingBadge').className = 'status-pill rejected';
+        $('pendingBadge').textContent = 'Acesso recusado';
+        $('pendingTitle').textContent = 'Acesso não autorizado';
+        $('pendingDesc').textContent = 'Seu cadastro não foi aprovado pelo administrador.';
+      }
+      return;
+    }
+
+    $('authScreen').classList.add('hidden');
+    $('pendingScreen').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+
+    $('userName').textContent = profile.full_name || 'Usuário';
+    $('userEmail').textContent = profile.email || '';
+    $('navAdminBtn').classList.toggle('hidden', profile.role !== 'admin');
+
+    setupNavigation();
+    setupBuilderEvents();
+    setupGatewayEvents();
+    setupMetricsEvents();
+
+    await Promise.all([loadSites(), loadGateway(), loadMetrics()]);
+    if (profile.role === 'admin') await loadAdminPanel();
+
+    if (metricsTimer) clearInterval(metricsTimer);
+    metricsTimer = setInterval(loadMetrics, 10000);
+  }
+
+  // ---------- Modo Demonstração ----------
   function bootDemoMode() {
     profile = {
       id: 'demo-admin',
+      userId: 'demo-admin',
       email: 'valdickalves19@gmail.com',
       full_name: 'Admin (Demo)',
       role: 'admin',
@@ -229,10 +348,10 @@
       config: defaultSiteConfig()
     }];
     myEvents = [
-      { id: 1, site_id: 'demo-site-1', event_type: 'pageview', created_at: new Date().toISOString() },
-      { id: 2, site_id: 'demo-site-1', event_type: 'click', plan_key: 'mensal', created_at: new Date().toISOString() },
-      { id: 3, site_id: 'demo-site-1', event_type: 'pix_generated', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() },
-      { id: 4, site_id: 'demo-site-1', event_type: 'pix_paid', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() }
+      { id: 1, siteId: 'demo-site-1', event_type: 'pageview', created_at: new Date().toISOString() },
+      { id: 2, siteId: 'demo-site-1', event_type: 'click', plan_key: 'mensal', created_at: new Date().toISOString() },
+      { id: 3, siteId: 'demo-site-1', event_type: 'pix_generated', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() },
+      { id: 4, siteId: 'demo-site-1', event_type: 'pix_paid', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() }
     ];
 
     $('authScreen').classList.add('hidden');
@@ -272,80 +391,11 @@
         <td><span class="status-pill pending" style="margin:0;padding:3px 9px;font-size:11.5px">Pendente</span></td>
         <td>0</td><td>0</td><td>0</td><td>0</td><td><strong>R$ 0,00</strong></td>
         <td style="display:flex;gap:6px">
-          <button class="btn btn-success btn-sm" type="button" onclick="alert('Conecte o Supabase para aprovar usuários reais.')">Aprovar</button>
-          <button class="btn btn-danger btn-sm" type="button" onclick="alert('Conecte o Supabase para recusar usuários reais.')">Recusar</button>
+          <button class="btn btn-success btn-sm" type="button" onclick="alert('Conecte a AWS para aprovar usuários reais.')">Aprovar</button>
+          <button class="btn btn-danger btn-sm" type="button" onclick="alert('Conecte a AWS para recusar usuários reais.')">Recusar</button>
         </td>
       </tr>`;
-    toast('Modo Demonstração ativo (conecte o Supabase para salvar dados reais).');
-  }
-
-  async function logout() {
-    if (sb) await sb.auth.signOut();
-    session = null;
-    profile = null;
-    showAuthScreen();
-  }
-
-  function showAuthScreen() {
-    $('authScreen').classList.remove('hidden');
-    $('pendingScreen').classList.add('hidden');
-    $('appShell').classList.add('hidden');
-  }
-
-  async function loadProfileAndBoot() {
-    const user = session.user;
-    const { data, error } = await sb
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (error || !data) {
-      $('authScreen').classList.add('hidden');
-      $('pendingScreen').classList.remove('hidden');
-      $('pendingEmail').textContent = user.email || '';
-      return;
-    }
-
-    profile = data;
-
-    if (profile.status !== 'approved') {
-      $('authScreen').classList.add('hidden');
-      $('appShell').classList.add('hidden');
-      $('pendingScreen').classList.remove('hidden');
-      $('pendingEmail').textContent = profile.email || user.email || '';
-      if (profile.status === 'rejected') {
-        $('pendingBadge').className = 'status-pill rejected';
-        $('pendingBadge').textContent = 'Acesso recusado';
-        $('pendingTitle').textContent = 'Acesso não autorizado';
-        $('pendingDesc').textContent = 'Seu cadastro não foi aprovado pelo administrador.';
-      }
-      return;
-    }
-
-    // Usuário aprovado!
-    $('authScreen').classList.add('hidden');
-    $('pendingScreen').classList.add('hidden');
-    $('appShell').classList.remove('hidden');
-
-    $('userName').textContent = profile.full_name || 'Usuário';
-    $('userEmail').textContent = profile.email || '';
-    if (profile.avatar_url) $('userAvatar').src = profile.avatar_url;
-
-    if (profile.role === 'admin') {
-      $('navAdminBtn').classList.remove('hidden');
-    } else {
-      $('navAdminBtn').classList.add('hidden');
-    }
-
-    setupNavigation();
-    setupBuilderEvents();
-    setupGatewayEvents();
-    setupMetricsEvents();
-
-    await Promise.all([loadSites(), loadGateway(), loadMetrics()]);
-    if (profile.role === 'admin') await loadAdminPanel();
-    subscribeRealtime();
+    toast('Modo Demonstração ativo (conecte a AWS para salvar dados reais).');
   }
 
   // ---------- Navegação ----------
@@ -384,19 +434,14 @@
     startNewSite();
   };
 
-  // ---------- Sites (CRUD + Editor Completo) ----------
+  // ---------- Sites ----------
   async function loadSites() {
-    const { data, error } = await sb
-      .from('sites')
-      .select('*')
-      .eq('user_id', profile.id)
-      .order('created_at', { ascending: false });
-
-    if (error) {
+    const res = await apiFetch('/api/my/sites');
+    if (!res.ok) {
       toast('Erro ao carregar sites');
       return;
     }
-    mySites = data || [];
+    mySites = res.data?.sites || [];
     renderDashboardSites();
     populateSiteSelectors();
 
@@ -458,8 +503,7 @@
 
   function startNewSite() {
     currentSiteId = null;
-    const def = defaultSiteConfig();
-    loadConfigIntoForm('', true, def);
+    loadConfigIntoForm('', true, defaultSiteConfig());
     $('siteSelector').value = '';
   }
 
@@ -529,7 +573,7 @@
         </div>
         <div class="form-grid">
           <div class="form-group full">
-            <label class="form-label">Mídia da postagem (URL ou Upload)</label>
+            <label class="form-label">Mídia da postagem (URL ou Upload S3)</label>
             <div class="upload-box">
               <img class="upload-preview" src="${escapeHtml(p.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
               <div style="flex:1;min-width:0">
@@ -614,7 +658,7 @@
         </div>
         <div class="form-grid">
           <div class="form-group full">
-            <label class="form-label">Imagem (URL ou Upload)</label>
+            <label class="form-label">Imagem (URL ou Upload S3)</label>
             <div class="upload-box">
               <img class="upload-preview" src="${escapeHtml(m.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
               <div style="flex:1;min-width:0">
@@ -662,24 +706,34 @@
     renderMediaEditor();
   };
 
-  async function uploadImageFile(file, folder) {
-    if (!file || !sb) return null;
+  async function uploadImageFile(file) {
+    if (!file || !awsCfg) return null;
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-    const path = `${profile.id}/${folder}_${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from('site-media').upload(path, file, { upsert: true });
-    if (error) {
-      toast('Erro no upload: ' + error.message);
+    const res = await apiFetch('/api/my/upload-url', {
+      method: 'POST',
+      body: { ext, contentType: file.type || 'image/jpeg' }
+    });
+    if (!res.ok || !res.data?.uploadUrl) {
+      toast('Erro ao gerar URL S3: ' + (res.data?.error || ''));
       return null;
     }
-    const { data } = sb.storage.from('site-media').getPublicUrl(path);
-    return data?.publicUrl || null;
+    const put = await fetch(res.data.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type || 'image/jpeg' },
+      body: file
+    });
+    if (!put.ok) {
+      toast('Falha ao enviar arquivo para o S3.');
+      return null;
+    }
+    return res.data.publicUrl;
   }
 
   window.__uploadPostMedia = async function (input, idx) {
     const file = input.files?.[0];
     if (!file) return;
-    toast('Enviando imagem...');
-    const url = await uploadImageFile(file, 'post');
+    toast('Enviando imagem para S3...');
+    const url = await uploadImageFile(file);
     if (url) {
       syncPostsFromDOM();
       editorPosts[idx].mediaUrl = url;
@@ -691,8 +745,8 @@
   window.__uploadGridMedia = async function (input, idx) {
     const file = input.files?.[0];
     if (!file) return;
-    toast('Enviando mídia...');
-    const url = await uploadImageFile(file, 'media');
+    toast('Enviando mídia para S3...');
+    const url = await uploadImageFile(file);
     if (url) {
       syncMediaFromDOM();
       editorMedia[idx].mediaUrl = url;
@@ -734,12 +788,12 @@
     $('edBannerUrl').addEventListener('input', (e) => { if (e.target.value) $('prevBanner').src = e.target.value; });
 
     $('fileAvatar').addEventListener('change', async (e) => {
-      const url = await uploadImageFile(e.target.files?.[0], 'avatar');
+      const url = await uploadImageFile(e.target.files?.[0]);
       if (url) { $('edAvatarUrl').value = url; $('prevAvatar').src = url; toast('Foto de perfil atualizada!'); }
     });
 
     $('fileBanner').addEventListener('change', async (e) => {
-      const url = await uploadImageFile(e.target.files?.[0], 'banner');
+      const url = await uploadImageFile(e.target.files?.[0]);
       if (url) { $('edBannerUrl').value = url; $('prevBanner').src = url; toast('Banner atualizado!'); }
     });
 
@@ -773,6 +827,10 @@
   }
 
   async function saveSite() {
+    if (!awsCfg) {
+      toast('Modo demonstração: conecte a AWS para salvar.');
+      return;
+    }
     syncPostsFromDOM();
     syncMediaFromDOM();
 
@@ -822,44 +880,36 @@
     btn.disabled = true;
     btn.textContent = 'Salvando...';
 
-    const row = {
-      user_id: profile.id,
-      slug,
-      config,
-      is_published: $('edPublished').value === 'true',
-      updated_at: new Date().toISOString()
-    };
-
-    let res;
-    if (currentSiteId) {
-      res = await sb.from('sites').update(row).eq('id', currentSiteId).select().single();
-    } else {
-      res = await sb.from('sites').insert(row).select().single();
-    }
+    const existing = mySites.find((s) => s.id === currentSiteId);
+    const res = await apiFetch('/api/my/sites', {
+      method: 'POST',
+      body: {
+        id: currentSiteId,
+        slug,
+        config,
+        is_published: $('edPublished').value === 'true',
+        created_at: existing?.created_at
+      }
+    });
 
     btn.disabled = false;
     btn.textContent = 'Salvar e Publicar';
 
-    if (res.error) {
-      toast('Erro ao salvar: ' + res.error.message);
+    if (!res.ok) {
+      toast('Erro ao salvar: ' + (res.data?.error || ''));
       return;
     }
 
-    currentSiteId = res.data.id;
+    currentSiteId = res.data.site.id;
     toast(`Site publicado em souprivacy.com/${slug}!`);
     await loadSites();
   }
 
   // ---------- Gateway (WiinPay) ----------
   async function loadGateway() {
-    $('gwWebhookUrl').value = `${window.location.origin}/api/webhook`;
-    const { data } = await sb
-      .from('gateways')
-      .select('api_key')
-      .eq('user_id', profile.id)
-      .eq('provider', 'wiinpay')
-      .maybeSingle();
-    if (data?.api_key) $('gwApiKey').value = data.api_key;
+    $('gwWebhookUrl').value = `${awsCfg?.apiBase || window.location.origin}/api/webhook`;
+    const res = await apiFetch('/api/my/gateway');
+    if (res.ok && res.data?.api_key) $('gwApiKey').value = res.data.api_key;
   }
 
   function setupGatewayEvents() {
@@ -867,52 +917,40 @@
     setupGatewayEvents._done = true;
 
     $('btnSaveGateway').addEventListener('click', async () => {
+      if (!awsCfg) { toast('Modo demonstração: conecte a AWS para salvar.'); return; }
       const apiKey = $('gwApiKey').value.trim();
-      if (!apiKey) {
-        toast('Cole sua API Key da WiinPay.');
-        return;
-      }
+      if (!apiKey) { toast('Cole sua API Key da WiinPay.'); return; }
       const btn = $('btnSaveGateway');
       btn.disabled = true;
-      const { error } = await sb.from('gateways').upsert({
-        user_id: profile.id,
-        provider: 'wiinpay',
-        api_key: apiKey,
-        is_active: true,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'user_id,provider' });
+      const res = await apiFetch('/api/my/gateway', { method: 'POST', body: { api_key: apiKey } });
       btn.disabled = false;
-      if (error) toast('Erro ao salvar gateway: ' + error.message);
+      if (!res.ok) toast('Erro ao salvar gateway: ' + (res.data?.error || ''));
       else toast('Chave WiinPay salva com sucesso!');
     });
   }
 
-  // ---------- Métricas em Tempo Real ----------
+  // ---------- Métricas ----------
   async function loadMetrics() {
-    const { data } = await sb
-      .from('analytics_events')
-      .select('*')
-      .eq('user_id', profile.id)
-      .order('created_at', { ascending: false })
-      .limit(500);
-    myEvents = data || [];
-    renderMetrics();
+    const res = await apiFetch('/api/my/metrics');
+    if (res.ok) {
+      myEvents = res.data?.events || [];
+      renderMetrics();
+    }
   }
 
   function renderMetrics() {
     const filterSite = $('metricsSiteFilter').value || 'all';
     const filtered = filterSite === 'all'
       ? myEvents
-      : myEvents.filter((e) => e.site_id === filterSite);
+      : myEvents.filter((e) => (e.siteId || e.site_id) === filterSite);
 
-    let views = 0, clicks = 0, pixGen = 0, pixPaid = 0, revenue = 0;
+    let clicks = 0, pixGen = 0, pixPaid = 0, revenue = 0;
     myEvents.forEach((e) => {
       if (e.event_type === 'click') clicks++;
       else if (e.event_type === 'pix_generated') pixGen++;
       else if (e.event_type === 'pix_paid') { pixPaid++; revenue += Number(e.amount || 0); }
     });
 
-    // Dashboard global KPIs
     $('kpiClicks').textContent = clicks;
     $('kpiPixGen').textContent = pixGen;
     $('kpiPixPaid').textContent = pixPaid;
@@ -920,7 +958,6 @@
     const conv = pixGen > 0 ? ((pixPaid / pixGen) * 100).toFixed(1) : '0';
     $('kpiConversion').textContent = `Conversão PIX: ${conv}%`;
 
-    // Métricas filtradas
     let fViews = 0, fClicks = 0, fGen = 0, fPaid = 0;
     filtered.forEach((e) => {
       if (e.event_type === 'pageview') fViews++;
@@ -947,7 +984,8 @@
     }
 
     body.innerHTML = filtered.slice(0, 50).map((e) => {
-      const site = mySites.find((s) => s.id === e.site_id);
+      const sid = e.siteId || e.site_id;
+      const site = mySites.find((s) => s.id === sid);
       const time = new Date(e.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       return `<tr>
         <td>${time}</td>
@@ -967,81 +1005,55 @@
     $('btnRefreshAdmin').addEventListener('click', loadAdminPanel);
   }
 
-  function subscribeRealtime() {
-    if (realtimeChannel || !sb) return;
-    realtimeChannel = sb
-      .channel('analytics-live')
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'analytics_events',
-        filter: `user_id=eq.${profile.id}`
-      }, (payload) => {
-        if (payload?.new) {
-          myEvents.unshift(payload.new);
-          renderMetrics();
-        }
-      })
-      .subscribe();
-  }
-
   // ---------- Administração (Super Admin) ----------
   async function loadAdminPanel() {
     if (profile?.role !== 'admin') return;
-    try {
-      const r = await fetch('/api/admin', {
-        headers: { Authorization: `Bearer ${session.access_token}` }
-      });
-      if (!r.ok) return;
-      const { users, metricsByUser } = await r.json();
+    const res = await apiFetch('/api/admin');
+    if (!res.ok) return;
+    const { users, metricsByUser } = res.data;
 
-      const pending = users.filter((u) => u.status === 'pending').length;
-      const approved = users.filter((u) => u.status === 'approved').length;
+    const pending = users.filter((u) => u.status === 'pending').length;
+    const approved = users.filter((u) => u.status === 'approved').length;
 
-      $('admTotalUsers').textContent = users.length;
-      $('admPendingUsers').textContent = pending;
-      $('admApprovedUsers').textContent = approved;
+    $('admTotalUsers').textContent = users.length;
+    $('admPendingUsers').textContent = pending;
+    $('admApprovedUsers').textContent = approved;
 
-      const badge = $('pendingCountBadge');
-      if (pending > 0) {
-        badge.textContent = pending;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
+    const badge = $('pendingCountBadge');
+    if (pending > 0) {
+      badge.textContent = pending;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
 
-      $('adminUsersBody').innerHTML = users.map((u) => {
-        const m = metricsByUser[u.id] || {};
-        const pillCls = u.status === 'approved' ? 'approved' : (u.status === 'rejected' ? 'rejected' : 'pending');
-        const pillTxt = u.status === 'approved' ? 'Aprovado' : (u.status === 'rejected' ? 'Recusado' : 'Pendente');
-        return `<tr>
-          <td><strong>${escapeHtml(u.full_name || '-')}</strong></td>
-          <td>${escapeHtml(u.email)}</td>
-          <td><span class="status-pill ${pillCls}" style="margin:0;padding:3px 9px;font-size:11.5px">${pillTxt}</span></td>
-          <td>${m.sites || 0}</td>
-          <td>${m.clicks || 0}</td>
-          <td>${m.pix_generated || 0}</td>
-          <td>${m.pix_paid || 0}</td>
-          <td><strong>${brl(m.revenue || 0)}</strong></td>
-          <td style="display:flex;gap:6px">
-            ${u.status !== 'approved' ? `<button class="btn btn-success btn-sm" type="button" onclick="window.__setUserStatus('${u.id}','approved')">Aprovar</button>` : ''}
-            ${u.status !== 'rejected' && u.role !== 'admin' ? `<button class="btn btn-danger btn-sm" type="button" onclick="window.__setUserStatus('${u.id}','rejected')">Recusar</button>` : ''}
-          </td>
-        </tr>`;
-      }).join('');
-    } catch (e) {}
+    $('adminUsersBody').innerHTML = users.map((u) => {
+      const m = metricsByUser[u.id] || {};
+      const pillCls = u.status === 'approved' ? 'approved' : (u.status === 'rejected' ? 'rejected' : 'pending');
+      const pillTxt = u.status === 'approved' ? 'Aprovado' : (u.status === 'rejected' ? 'Recusado' : 'Pendente');
+      return `<tr>
+        <td><strong>${escapeHtml(u.full_name || '-')}</strong></td>
+        <td>${escapeHtml(u.email)}</td>
+        <td><span class="status-pill ${pillCls}" style="margin:0;padding:3px 9px;font-size:11.5px">${pillTxt}</span></td>
+        <td>${m.sites || 0}</td>
+        <td>${m.clicks || 0}</td>
+        <td>${m.pix_generated || 0}</td>
+        <td>${m.pix_paid || 0}</td>
+        <td><strong>${brl(m.revenue || 0)}</strong></td>
+        <td style="display:flex;gap:6px">
+          ${u.status !== 'approved' ? `<button class="btn btn-success btn-sm" type="button" onclick="window.__setUserStatus('${u.id}','approved')">Aprovar</button>` : ''}
+          ${u.status !== 'rejected' && u.role !== 'admin' ? `<button class="btn btn-danger btn-sm" type="button" onclick="window.__setUserStatus('${u.id}','rejected')">Recusar</button>` : ''}
+        </td>
+      </tr>`;
+    }).join('');
   }
 
   window.__setUserStatus = async function (userId, status) {
-    const r = await fetch('/api/admin', {
+    const res = await apiFetch('/api/admin', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`
-      },
-      body: JSON.stringify({ user_id: userId, status })
+      body: { user_id: userId, status }
     });
-    if (r.ok) {
+    if (res.ok) {
       toast(status === 'approved' ? 'Usuário aprovado!' : 'Usuário recusado.');
       await loadAdminPanel();
     } else {

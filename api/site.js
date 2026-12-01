@@ -1,9 +1,11 @@
 // Busca configuração pública de um site pelo slug (ex: souprivacy.com/seunome)
 import { getSupabaseEnv, sbFetch } from './_supabase.js';
+import { forwardToAwsIfSet } from './_awsProxy.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=30');
+  if (await forwardToAwsIfSet(req, res)) return;
 
   const slug = String(req.query?.slug || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
   if (!slug) {
