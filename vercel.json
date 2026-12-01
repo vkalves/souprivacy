@@ -1,11 +1,11 @@
 {
   "rewrites": [
     {
-      "source": "/:slug((?!admin|exclusiivip|biancarossi|api|supabase|site)[a-zA-Z0-9_-]+)",
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|sarareis|api|supabase|site)[a-zA-Z0-9_-]+)",
       "destination": "/site.html"
     },
     {
-      "source": "/:slug((?!admin|exclusiivip|biancarossi|api|supabase|site)[a-zA-Z0-9_-]+)/",
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|sarareis|api|supabase|site)[a-zA-Z0-9_-]+)/",
       "destination": "/site.html"
     }
   ]
