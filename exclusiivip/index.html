@@ -70,9 +70,6 @@ button{font-family:inherit}
 .plan-btn>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plan-btn>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .promo-header{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--text-gray);font-size:13px;font-weight:700}
-.promo-toggle{background:none;border:none;padding:4px;cursor:pointer;color:#525252;display:inline-flex}
-.promo-toggle svg{transition:transform .35s cubic-bezier(.4,0,.2,1);width:18px;height:18px}
-.promo-toggle[aria-expanded="false"] svg{transform:rotate(180deg)}
 .promo-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s cubic-bezier(.4,0,.2,1),opacity .22s ease}
 .promo-collapse[data-open="true"]{grid-template-rows:1fr;opacity:1}
 .promo-collapse-inner{overflow:hidden;min-height:0;transform:translateY(-8px);transition:transform .35s cubic-bezier(.4,0,.2,1)}
@@ -217,7 +214,7 @@ button{font-family:inherit}
   .checkout-price{font-size:30px}
 }
 @media (prefers-reduced-motion:reduce){
-  .promo-collapse,.promo-collapse-inner,.promo-toggle svg,.black-collapse,.black-collapse-inner{transition:none}
+  .promo-collapse,.promo-collapse-inner,.black-collapse,.black-collapse-inner{transition:none}
 }
 </style>
 </head>
@@ -251,7 +248,6 @@ Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço víde
     <button class="plan-btn" type="button" onclick="abrirCheckout('mensal')"><span>Plano Mensal</span><span>R$ 25,00</span></button>
     <div class="promo-header">
       <p class="section-label" style="margin:0">Assinaturas Especiais</p>
-      <button type="button" class="promo-toggle" aria-label="Fechar assinaturas especiais" aria-expanded="true" id="promoToggle" onclick="togglePromos()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"></path></svg></button>
     </div>
     <div class="promo-collapse" data-open="true" id="promoCollapse">
       <div class="promo-collapse-inner">
@@ -376,13 +372,6 @@ function trocarAba(aba){
 }
 
 /* promoções colapsáveis */
-function togglePromos(){
-  var c=document.getElementById('promoCollapse'), t=document.getElementById('promoToggle');
-  var aberto=c.getAttribute('data-open')==='true';
-  c.setAttribute('data-open', aberto?'false':'true');
-  c.toggleAttribute('inert', aberto);
-  t.setAttribute('aria-expanded', aberto?'false':'true');
-}
 
 /* grade de mídias (18 blocos, como no original) */
 (function(){
