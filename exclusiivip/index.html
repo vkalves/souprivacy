@@ -246,15 +246,15 @@ Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço víde
   </div>
   <div class="subscription-box">
     <p class="section-label">Assinaturas</p>
-    <button class="plan-btn" type="button" onclick="abrirCheckout('mensal')"><span>1 mês</span><span>R$ 24,90</span></button>
+    <button class="plan-btn" type="button" onclick="abrirCheckout('mensal')"><span>Plano Mensal</span><span>R$ 25,00</span></button>
     <div class="promo-header">
       <p class="section-label" style="margin:0">Assinaturas Especiais</p>
       <button type="button" class="promo-toggle" aria-label="Fechar assinaturas especiais" aria-expanded="true" id="promoToggle" onclick="togglePromos()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"></path></svg></button>
     </div>
     <div class="promo-collapse" data-open="true" id="promoCollapse">
       <div class="promo-collapse-inner">
-        <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span>3 meses (30% off)</span><span>R$ 29,90</span></button>
-        <button class="plan-btn" type="button" onclick="abrirCheckout('semestral')"><span>6 meses (40% off)</span><span>R$ 49,90</span></button>
+        <button class="plan-btn" type="button" onclick="abrirCheckout('trimestral')"><span>VIP + Chamada de Vídeo</span><span>R$ 45,00</span></button>
+        <button class="plan-btn" type="button" onclick="abrirCheckout('semestral')"><span>Meu WhatsApp Pessoal</span><span>R$ 49,90</span></button>
       </div>
     </div>
   </div>
@@ -327,8 +327,8 @@ Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço víde
         <div><h1>Gabizinha Costa</h1><p class="checkout-username">@gabizinhacosta</p></div>
       </div>
       <div class="checkout-total">
-        <span class="checkout-price" id="chkPreco">R$ 24,90</span>
-        <span class="checkout-plan" id="chkPlano">Assinatura de 1 mês</span>
+        <span class="checkout-price" id="chkPreco">R$ 25,00</span>
+        <span class="checkout-plan" id="chkPlano">Plano Mensal</span>
       </div>
       <div id="chkForm">
         <h2 class="checkout-method-title">Pagamento via Pix</h2>
@@ -355,9 +355,9 @@ Tô toda molhada te esperando. 🔞🔥 Estou sempre online no chat, faço víde
 <script>
 /* ===== planos (preço validado no servidor: pix.php) ===== */
 var PLANOS = {
-  mensal:     { label: 'Assinatura de 1 mês',      preco: 24.90 },
-  trimestral: { label: 'Assinatura de 3 meses',    preco: 29.90 },
-  semestral:  { label: 'Assinatura de 6 meses',    preco: 49.90 },
+  mensal:     { label: 'Plano Mensal',             preco: 25.00 },
+  trimestral: { label: 'VIP + Chamada de Vídeo',   preco: 45.00 },
+  semestral:  { label: 'Meu WhatsApp Pessoal',     preco: 49.90 },
   vip:        { label: 'Super Combo VIP',          preco: 59.90 },
   vipblack:   { label: 'Super Combo VIP (Black)',  preco: 39.90 }
 };
