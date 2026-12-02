@@ -1,12 +1,12 @@
 /**
- * FUNNEL CORE — Sara Reis
+ * FUNNEL CORE — Sarah Reis
  * ==========================
  * Configuração compartilhada pelas 3 telas.
  * PIX: WiinPay (/api/pix & /api/check-pix). Sem chave estática, sem fallback manual.
  */
 
 window.FunnelConfig = {
-  modelName: 'Sara Reis',
+  modelName: 'Sarah Reis',
   modelHandle: '@sarareis',
   storageKey: 'sarareis_funnel_state',
   whatsappNumber: '55619707015556',
