@@ -7,7 +7,7 @@
 
 window.FunnelConfig = {
   modelName: 'Sarah Reis',
-  modelHandle: '@sarareis',
+  modelHandle: '@sarahreis',
   storageKey: 'sarareis_funnel_state',
   whatsappNumber: '55619707015556',
   whatsappLink: 'https://wa.me/55619707015556'
