@@ -402,6 +402,40 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
       <button class="action-btn bookmark" type="button" aria-label="Salvar" onclick="interagirPost(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></button>
     </div>
   </article>
+
+  <article class="post">
+    <div class="post-user-info">
+      <img class="post-avatar" src="images/perfil.webp?v=4" alt="">
+      <div>
+        <p class="post-name">Luara Antunes <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
+        <p class="post-username">@luaraantunes <span class="post-date" data-dias-atras="4">· 29 de nov.</span></p>
+      </div>
+      <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
+    </div>
+    <div class="feed-media-content">
+      <div class="unlock-bg" style="background-image:url('images/post3.webp')" aria-hidden="true"></div>
+      <div class="unlock-overlay" aria-hidden="true"></div>
+      <div class="unlock-content">
+        <span class="unlock-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>
+        <p class="unlock-title">Conteúdo exclusivo para assinantes</p>
+        <button class="unlock-btn" type="button" onclick="irParaPlanos()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>Assinar para desbloquear</button>
+      </div>
+    </div>
+    <p class="post-caption">Não gosta de me ver dando para homem pauzudo, amor? Vem me ver transando com minha amiga</p>
+    <div class="post-actions">
+      <div class="left-actions">
+        <button class="action-btn" type="button" aria-label="Curtir" onclick="interagirPost(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+          <span class="action-count">987</span>
+        </button>
+        <button class="action-btn" type="button" aria-label="Comentar" onclick="interagirPost(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          <span class="action-count">117</span>
+        </button>
+      </div>
+      <button class="action-btn bookmark" type="button" aria-label="Salvar" onclick="interagirPost(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></button>
+    </div>
+  </article>
 </div>
 
 <section class="tab-panel media-gallery" id="media-panel" role="tabpanel" hidden="">
