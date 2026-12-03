@@ -1070,11 +1070,22 @@ function sairSite18(){
     return (dia < 10 ? '0' + dia : String(dia)) + ' de ' + MESES[d.getUTCMonth()];
   }
 
-  document.querySelectorAll('[data-dias-atras]').forEach(function(el){
-    var dias = parseInt(el.getAttribute('data-dias-atras'), 10);
-    if (isNaN(dias) || dias < 0) return;
-    el.textContent = '\u00b7 ' + formatarData(dias);
-  });
+  var ultimoDia = '';
+
+  function aplicarDatas(){
+    var hoje = formatarData(0);
+    if (hoje === ultimoDia) return;
+    ultimoDia = hoje;
+    document.querySelectorAll('[data-dias-atras]').forEach(function(el){
+      var dias = parseInt(el.getAttribute('data-dias-atras'), 10);
+      if (isNaN(dias) || dias < 0) return;
+      el.textContent = '\u00b7 ' + formatarData(dias);
+    });
+  }
+
+  aplicarDatas();
+  // Mantém as datas corretas se a página ficar aberta na virada do dia.
+  setInterval(aplicarDatas, 60000);
 })();
 </script>
 <script src="js/qrcode.min.js"></script>
