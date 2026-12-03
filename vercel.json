@@ -1,11 +1,18 @@
 {
+  "redirects": [
+    {
+      "source": "/Luaraantunes",
+      "destination": "/luaraantunes/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
-      "source": "/:slug((?!admin|exclusiivip|biancarossi|sarahreis|api|supabase|site)[a-zA-Z0-9_-]+)",
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|sarahreis|luaraantunes|Luaraantunes|api|supabase|site)[a-zA-Z0-9_-]+)",
       "destination": "/site.html"
     },
     {
-      "source": "/:slug((?!admin|exclusiivip|biancarossi|sarahreis|api|supabase|site)[a-zA-Z0-9_-]+)/",
+      "source": "/:slug((?!admin|exclusiivip|biancarossi|sarahreis|luaraantunes|Luaraantunes|api|supabase|site)[a-zA-Z0-9_-]+)/",
       "destination": "/site.html"
     }
   ]
