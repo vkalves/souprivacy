@@ -95,9 +95,38 @@
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      throw new Error(data.message || data.__type || 'Erro na autenticação AWS.');
+      const err = new Error(data.message || data.__type || 'Erro na autenticação AWS.');
+      err.code = String(data.__type || '').replace(/^.*#/, '');
+      throw err;
     }
     return data;
+  }
+
+  function friendlyAuthError(err, fallback) {
+    const raw = String(err?.message || '');
+    const code = String(err?.code || '');
+    if (code === 'NotAuthorizedException' || /incorrect username or password/i.test(raw)) {
+      return 'E-mail ou senha incorretos. Se esqueceu a senha, use "Esqueci minha senha".';
+    }
+    if (code === 'UserNotFoundException' || /user does not exist/i.test(raw)) {
+      return 'Não encontramos uma conta com este e-mail. Use a aba "Criar Conta" para se cadastrar.';
+    }
+    if (code === 'UserNotConfirmedException' || /user is not confirmed/i.test(raw)) {
+      return 'Seu e-mail ainda não foi confirmado. Confirme o código enviado para continuar.';
+    }
+    if (code === 'CodeMismatchException') return 'Código inválido. Confira o código recebido por e-mail.';
+    if (code === 'ExpiredCodeException') return 'O código expirou. Solicite um novo código.';
+    if (code === 'InvalidPasswordException') return 'A senha precisa ter pelo menos 6 caracteres.';
+    if (code === 'LimitExceededException' || code === 'TooManyRequestsException' || /too many|attempts/i.test(raw)) {
+      return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+    }
+    if (code === 'TooManyFailedAttemptsException') {
+      return 'Muitas tentativas incorretas. Solicite uma nova senha.';
+    }
+    if (/failed to fetch|networkerror|load failed/i.test(raw)) {
+      return 'Falha de conexão. Verifique sua internet e tente novamente.';
+    }
+    return raw || fallback;
   }
 
   async function apiFetch(path, { method = 'GET', body } = {}) {
@@ -138,6 +167,7 @@
     $('authNameWrap').classList.toggle('hidden', mode !== 'signup');
     $('btnAuthSubmit').textContent = mode === 'signup' ? 'Criar conta e enviar código' : 'Entrar';
     $('authVerifyWrap').classList.add('hidden');
+    $('authResetWrap').classList.add('hidden');
     setAuthFeedback('');
   }
 
@@ -148,6 +178,12 @@
     $('authForm').addEventListener('submit', handleAuthSubmit);
     $('authVerifyWrap').addEventListener('submit', handleVerifyCode);
     $('btnResendCode').addEventListener('click', handleResendCode);
+    $('btnForgotPassword').addEventListener('click', handleForgotPassword);
+    $('authResetWrap').addEventListener('submit', handleResetPassword);
+    $('btnCancelReset').addEventListener('click', () => {
+      $('authResetWrap').classList.add('hidden');
+      setAuthMode('login');
+    });
     $('btnLogout').addEventListener('click', logout);
     $('btnPendingLogout').addEventListener('click', logout);
     $('btnMobileLogout').addEventListener('click', logout);
@@ -215,14 +251,15 @@
       }
     } catch (err) {
       const msg = String(err.message || '');
-      if (msg.includes('User is not confirmed') || msg.includes('UserNotConfirmedException')) {
+      const code = String(err.code || '');
+      if (msg.includes('User is not confirmed') || code === 'UserNotConfirmedException') {
         pendingVerifyEmail = email;
         $('authVerifyWrap').classList.remove('hidden');
         setAuthFeedback('Seu e-mail ainda não foi confirmado. Digite o código enviado ou clique em Reenviar código.', true);
-      } else if (msg.includes('UsernameExistsException')) {
+      } else if (code === 'UsernameExistsException' || msg.includes('UsernameExistsException')) {
         setAuthFeedback('Este e-mail já possui cadastro. Faça login na aba Entrar.', true);
       } else {
-        setAuthFeedback(msg || 'E-mail ou senha inválidos.', true);
+        setAuthFeedback(friendlyAuthError(err, 'E-mail ou senha inválidos.'), true);
       }
     } finally {
       btn.disabled = false;
@@ -250,7 +287,7 @@
       setAuthMode('login');
       setAuthFeedback('E-mail verificado com sucesso! Agora clique em Entrar.', false);
     } catch (err) {
-      setAuthFeedback('Código inválido ou expirado: ' + err.message, true);
+      setAuthFeedback('Código inválido ou expirado: ' + friendlyAuthError(err, 'tente novamente.'), true);
     } finally {
       btn.disabled = false;
     }
@@ -266,7 +303,77 @@
       });
       setAuthFeedback(`Novo código enviado para ${email}!`, false);
     } catch (err) {
-      setAuthFeedback('Erro ao reenviar: ' + err.message, true);
+      setAuthFeedback('Erro ao reenviar: ' + friendlyAuthError(err, 'tente novamente.'), true);
+    }
+  }
+
+  async function handleForgotPassword() {
+    if (!awsCfg) return;
+    const email = $('authEmail').value.trim().toLowerCase();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setAuthFeedback('Informe seu e-mail para receber o código de recuperação.', true);
+      $('authEmail').focus();
+      return;
+    }
+    const btn = $('btnForgotPassword');
+    btn.disabled = true;
+    setAuthFeedback('');
+    try {
+      await cognitoCall('ForgotPassword', {
+        ClientId: awsCfg.cognitoClientId,
+        Username: email
+      });
+      $('authVerifyWrap').classList.add('hidden');
+      $('authResetWrap').classList.remove('hidden');
+      setAuthFeedback(`Enviamos um código de recuperação para ${email}. Confira também a caixa de spam.`, false);
+    } catch (err) {
+      setAuthFeedback(friendlyAuthError(err, 'Não foi possível enviar o código de recuperação.'), true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleResetPassword(e) {
+    e.preventDefault();
+    if (!awsCfg) return;
+    const email = $('authEmail').value.trim().toLowerCase();
+    const code = $('authResetCode').value.trim();
+    const password = $('authResetPassword').value;
+    const confirm = $('authResetConfirm').value;
+    if (!email) {
+      setAuthFeedback('Informe seu e-mail para redefinir a senha.', true);
+      return;
+    }
+    if (!code) {
+      setAuthFeedback('Digite o código recebido por e-mail.', true);
+      return;
+    }
+    if (!password || password.length < 6) {
+      setAuthFeedback('A nova senha precisa ter pelo menos 6 caracteres.', true);
+      return;
+    }
+    if (password !== confirm) {
+      setAuthFeedback('As senhas não conferem. Digite novamente.', true);
+      return;
+    }
+    const btn = $('btnConfirmReset');
+    btn.disabled = true;
+    try {
+      await cognitoCall('ConfirmForgotPassword', {
+        ClientId: awsCfg.cognitoClientId,
+        Username: email,
+        ConfirmationCode: code,
+        Password: password
+      });
+      $('authResetWrap').classList.add('hidden');
+      $('authPassword').value = '';
+      setAuthMode('login');
+      $('authEmail').value = email;
+      setAuthFeedback('Senha redefinida com sucesso! Agora entre com a nova senha.', false);
+    } catch (err) {
+      setAuthFeedback(friendlyAuthError(err, 'Não foi possível redefinir a senha.'), true);
+    } finally {
+      btn.disabled = false;
     }
   }
 

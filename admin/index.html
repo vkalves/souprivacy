@@ -35,6 +35,7 @@
           <label class="form-label" for="authPassword">Senha</label>
           <input class="form-input" id="authPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres">
         </div>
+        <button class="auth-link" id="btnForgotPassword" type="button">Esqueci minha senha</button>
         <button class="btn btn-primary" id="btnAuthSubmit" type="submit" style="width:100%;height:48px;margin-top:4px">Entrar</button>
       </form>
 
@@ -45,6 +46,24 @@
         </div>
         <button class="btn btn-primary" id="btnVerifyCode" type="submit" style="width:100%;height:46px">Confirmar e-mail</button>
         <button class="btn btn-secondary btn-sm" id="btnResendCode" type="button" style="width:100%">Reenviar código</button>
+      </form>
+
+      <form id="authResetWrap" class="hidden" style="display:flex;flex-direction:column;gap:10px;text-align:left;margin-top:12px">
+        <p style="font-size:13px;margin:0 0 2px">Enviaremos um código de recuperação para o seu e-mail. Digite o código abaixo e escolha uma nova senha.</p>
+        <div class="form-group">
+          <label class="form-label" for="authResetCode">Código recebido por e-mail</label>
+          <input class="form-input" id="authResetCode" type="text" inputmode="numeric" placeholder="Digite o código de 6 dígitos">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="authResetPassword">Nova senha</label>
+          <input class="form-input" id="authResetPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="authResetConfirm">Confirmar nova senha</label>
+          <input class="form-input" id="authResetConfirm" type="password" minlength="6" placeholder="Repita a nova senha">
+        </div>
+        <button class="btn btn-primary" id="btnConfirmReset" type="submit" style="width:100%;height:46px">Redefinir senha</button>
+        <button class="btn btn-secondary btn-sm" id="btnCancelReset" type="button" style="width:100%">Voltar para o login</button>
       </form>
 
       <div id="authFeedback" class="hidden" style="margin-top:14px;font-size:13px;padding:11px 12px;border-radius:12px;text-align:center"></div>
