@@ -1,6 +1,21 @@
 {
   "redirects": [
     {
+      "source": "/privacy",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/privacy/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/Luaraantunes",
       "destination": "/luaraantunes/",
       "permanent": false

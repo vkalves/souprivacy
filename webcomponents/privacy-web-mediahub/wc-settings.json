@@ -1,0 +1,8 @@
+{
+  "dependencies": [
+    { "src": "js/index.min.js" },
+    { "src": "js/video.min.js" },
+    { "src": "js/photoswipe.umd.min.js" },
+    { "src": "js/swiper-element-bundle.min.js" }
+  ]
+}

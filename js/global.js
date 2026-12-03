@@ -1,0 +1,1 @@
+"use strict";function findElement(e){let t=document.querySelectorAll(e);if(!t.length){const o=document.querySelector("privacy-web-feed")?.shadowRoot;o&&(t=o.querySelectorAll(e))}if(!t.length){const o=document.querySelector("privacy-web-timeline")?.shadowRoot;o&&(t=o.querySelectorAll(e))}return t}

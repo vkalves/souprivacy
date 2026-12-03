@@ -1,0 +1,398 @@
+<!DOCTYPE html><html class="v10" lang="pt-BR" data-theme-lock="true"><head><meta charset="utf-8"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=contain"><link rel="preload" href="images/logo-black.svg" as="image"><link rel="preload" href="images/logo-white.svg" as="image"><link rel="preload" href="images/yt-outline-icon.svg" as="image"><link rel="preload" href="images/twitter-x-logo-grey.svg" as="image"><link rel="stylesheet" href="css/10hs-gimyr~2~.css" data-precedence="next"><link rel="preload" href="css/bootstrap.min.css" as="style"><link rel="preload" href="css/privacy.css" as="style"><link rel="preload" href="css/index.min.css" as="style" crossorigin="anonymous" media="print"><link rel="preload" href="css/privacy.components.css" as="style" crossorigin="anonymous" media="print"><link rel="preload" href="fonts/Poppins-400-latin.v24.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="preload" href="fonts/Poppins-500-latin.v24.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="preload" href="fonts/Poppins-600-latin.v24.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="preload" href="fonts/Poppins-700-latin.v24.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="preload" as="style" href="css/bootstrap.min.css"><meta name="theme-color" content="#000000"><title>Privacy</title><meta name="description" content="Privacy é a plataforma de conteúdo exclusivo do Brasil. Crie seu perfil para monetizar fotos e vídeos ou assine para ter acesso a conteúdo único!"><meta name="application-name" content="Privacy"><link rel="manifest" href="manifest.webmanifest"><meta name="robots" content="index, follow"><link rel="canonical" href="https://souprivacy.com/"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Privacy"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta property="og:title" content="Privacy"><meta property="og:description" content="Privacy"><meta property="og:url" content="https://souprivacy.com/"><meta property="og:site_name" content="Privacy"><meta property="og:locale" content="pt_BR"><meta property="og:image" content="images/banner-hero-privacy-og.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@sejaprivacy"><meta name="twitter:creator" content="@sejaprivacy"><meta name="twitter:title" content="Privacy"><meta name="twitter:description" content="Privacy"><meta name="twitter:image" content="images/banner-hero-privacy-og.jpg"><link rel="icon" href="images/favicon.ico" sizes="703x760" type="image/x-icon"><link rel="apple-touch-icon" href="images/apple-icon-180.png" sizes="180x180" type="image/png"><link rel="stylesheet" href="css/privacy.css"><link rel="stylesheet" href="css/index.min.css" crossorigin="anonymous" media="print" data-deferred-css=""><link id="wc-components-css" rel="stylesheet" href="css/privacy.components.css" crossorigin="anonymous" media="print" data-deferred-css=""></head><body><div hidden=""><!--$--><!--/$--></div><main><div id="wc-slot-open-feed" style="min-height:800px;display:flow-root"><style>
+  .open-feed-skeleton {
+    box-sizing: border-box;
+    margin: 0 auto;
+    padding: 0 0.5rem 50px;
+    max-width: 95%;
+    min-width: 200px;
+  }
+  .open-feed-skeleton__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 1.5rem 0;
+  }
+  .open-feed-skeleton__title {
+    /* Mesmos valores do h2 da WC (OpenFeedTitle.vue). Mudou lá, muda aqui:
+       título maior na WC rouba o LCP — ver nota em app/(public)/auth/page.tsx. */
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0;
+    min-width: 170px;
+    color: var(--color-outline-border, #23201f);
+  }
+  .open-feed-skeleton__creators {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+  }
+  .open-feed-skeleton__creators img {
+    display: block;
+    width: 190px;
+    height: 46px;
+  }
+  .open-feed-skeleton__description {
+    display: none;
+  }
+  .open-feed-skeleton__post {
+    padding: 16px 0 0;
+    margin-bottom: 1rem;
+  }
+  .open-feed-skeleton__post-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .open-feed-skeleton__avatar {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+  }
+  .open-feed-skeleton__lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .open-feed-skeleton__lines span {
+    height: 14px;
+  }
+  .open-feed-skeleton__text {
+    height: 40px;
+    margin: 12px 18px;
+  }
+  .open-feed-skeleton__media {
+    aspect-ratio: 4 / 5;
+  }
+  .open-feed-skeleton .animated-background {
+    display: block;
+    background-color: #e0e0e0;
+    border-radius: 4px;
+    animation: privacy-skeleton-pulse 1.5s ease-in-out infinite;
+  }
+  @media (max-width: 500px) {
+    .open-feed-skeleton__creators {
+      margin-right: -16px;
+      overflow: hidden;
+    }
+  }
+  @media (min-width: 992px) {
+    .open-feed-skeleton__head {
+      display: block;
+      max-width: 600px;
+      margin: 0;
+    }
+    .open-feed-skeleton__title {
+      font-size: 56px;
+      font-weight: 400;
+    }
+    .open-feed-skeleton__creators {
+      display: none;
+    }
+    .open-feed-skeleton__description {
+      display: block;
+      margin: 16px 0 0;
+      font-size: 24px;
+      color: var(--color-privacy-5, #333333);
+    }
+    .open-feed-skeleton__post {
+      max-width: 524px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .open-feed-skeleton {
+      max-width: 50%;
+      min-width: 800px;
+    }
+  }
+</style><div id="wc-skeleton-open-feed" style="display:block"><div class="open-feed-skeleton"><div class="open-feed-skeleton__head"><h2 class="open-feed-skeleton__title">Conteúdos em destaque</h2><div class="open-feed-skeleton__creators" aria-hidden="true"><img src="images/creators.webp" alt="" width="190" height="46" decoding="async"></div><p class="open-feed-skeleton__description">Descubra conteúdos sobre saúde, viagens, lifestyle, esportes e muito mais, tudo feito por quem vive o que compartilha.</p></div><div class="open-feed-skeleton__posts" aria-hidden="true"><div class="open-feed-skeleton__post"><div class="open-feed-skeleton__post-header"><span class="animated-background open-feed-skeleton__avatar"></span><span class="open-feed-skeleton__lines"><span class="animated-background" style="width:40%"></span><span class="animated-background" style="width:25%"></span></span></div><div class="animated-background open-feed-skeleton__text"></div><div class="animated-background open-feed-skeleton__media"></div></div><div class="open-feed-skeleton__post"><div class="open-feed-skeleton__post-header"><span class="animated-background open-feed-skeleton__avatar"></span><span class="open-feed-skeleton__lines"><span class="animated-background" style="width:40%"></span><span class="animated-background" style="width:25%"></span></span></div><div class="animated-background open-feed-skeleton__text"></div><div class="animated-background open-feed-skeleton__media"></div></div></div></div></div><div id="wc-content-open-feed" style="display:none"><privacy-web-open-feed id="privacy-web-open-feed" app-settings="eyJQUklWQUNZX1VSTCI6Imh0dHBzOi8vcHJpdmFjeS5jb20uYnIiLCJQUklWQUNZX0NETiI6Imh0dHBzOi8vY2RuLnByaXZhY3kuY29tLmJyIiwiUFJJVkFDWV9NT0RVTEVTIjoiaHR0cHM6Ly9tb2R1bGVzLnByaXZhY3kuY29tLmJyIiwiRU5EUE9JTlRfQVBJX0xFR0FDWSI6Imh0dHBzOi8vc2VydmljZS5wcml2YWN5LmNvbS5ici9hcGlsZWdhY3kvIiwiRU5EUE9JTlRfQVBJX1RJTUVMSU5FX1FVRVJJRVMiOiJodHRwczovL3NlcnZpY2UucHJpdmFjeS5jb20uYnIvdGltZWxpbmVxdWVyaWVzIn0=" locale="pt-BR"></privacy-web-open-feed></div></div></main><style>
+  .main-footer {
+    margin-bottom: -50px;
+    border-top: 1px solid rgba(138, 150, 163, 0.2);
+  }
+  .yt-icon {
+    width: 1.4em;
+    top: -1px;
+    position: relative;
+    color: var(--color-privacy-7);
+  }
+  .text-gray-dark { color: var(--color-privacy-7) !important; }
+  .twitter-x-icon {
+    width: 0.9em;
+    top: -1px;
+    position: relative;
+    color: var(--color-privacy-7);
+  }
+  .globe-icon-footer {
+    color: var(--color-privacy-7) !important;
+    text-shadow: 0 0 var(--color-privacy-7);
+    font-size: 14px;
+  }
+  .footer-container {
+    background-color: var(--color-outline-border);
+    font-family: var(--bs-body-font-family);
+    margin-bottom: 0px;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+  }
+  @media (min-width: 768px) {
+    .footer-container .col-md-3 {
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--color-border-dark);
+    }
+  }
+  .privacy-logo {
+    min-height: 30px;
+    min-width: 140px;
+    max-height: 42px;
+    max-width: 196px;
+  }
+  .footer-title { color: var(--color-privacy-7); }
+  .footer-link { color: var(--color-privacy-4) !important; }
+  .footer-select-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-privacy-7);
+    border-radius: 24px;
+    padding: 2px 10px;
+  }
+  .footer-select {
+    background-color: inherit;
+    border: none;
+    padding: 8px 2px;
+    color: var(--color-privacy-7);
+  }
+  select.footer-select option {
+    background-color: var(--color-outline-border);
+    color: var(--color-privacy-4);
+  }
+  .footer-social-link {
+    cursor: pointer;
+    font-size: 1.5rem;
+    color: var(--el-color-info-dark-2) !important;
+  }
+</style><div class="v10"><div class="main-footer footer-container"><div class="mx-md-5"><div class="row mx-2 mx-lg-5"><div class="col-12 col-md-3 pb-4 d-flex justify-content-center justify-content-md-start"><img class="privacy-logo" src="images/logo-white.svg" alt="Logo Privacy" width="86" height="18" style="height:auto"></div><div class="col-12 col-md-3 d-md-flex justify-content-md-end my-2 my-md-0"><div><p class="footer-title font-normal uppercase mb-2">Institucional</p><div class="text-sm mb-2"><a class="footer-link" href="#">Sobre</a></div><div class="text-sm mb-2"><a href="#" rel="noopener noreferrer" class="footer-link">Imprensa</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Contato</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Uso da Marca</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Privacy Ads (<!-- -->Em breve<!-- -->)</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Ajuda &amp; FAQ</a></div><div class="text-sm mb-2"><a href="#" rel="noopener noreferrer" class="footer-link">Privacy Store</a></div></div></div><div class="col-12 col-md-3 d-md-flex justify-content-md-center my-2 my-md-0"><div><p class="footer-title font-normal uppercase mb-2">Criador</p><div class="text-sm mb-2"><a href="#" rel="noopener noreferrer" class="footer-link">Blog</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Como Funciona</a></div><div class="text-sm mb-2"><a href="#" class="footer-link">Parcerias</a></div><div class="text-sm mb-2"><a href="#" class="footer-link">Agências</a></div></div></div><div class="col-12 d-md-flex justify-content-md-center col-md-3 my-2 my-md-0"><div><p class="footer-title font-normal uppercase mb-2">Informações legais</p><div class="text-sm mb-2"><a class="footer-link" href="#">Privacidade</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Termos e Políticas</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Centro de Segurança e Transparência</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Política de Reclamações</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Política de PLD/AML</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">Política de Antiescravidão e Antitráfico</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">USC 2257</a></div><div class="text-sm mb-2"><a class="footer-link" href="#">DMCA</a></div></div></div><div class="col-12 col-md-4 my-4 d-flex align-items-center justify-content-center justify-content-md-start"><style>
+  .lang-dropdown {
+    position: relative;
+    display: inline-block;
+  }
+
+  .lang-dropdown__trigger {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+    font: inherit;
+  }
+  .lang-dropdown__trigger:focus-visible {
+    outline: 2px solid var(--color-privacy, #ff1d68);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .lang-dropdown__trigger:disabled {
+    cursor: default;
+    opacity: 0.65;
+  }
+  /* Wrapper dos SVGs vindos do server: inline-flex pra transform/tamanho valerem. */
+  .lang-dropdown__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .lang-dropdown__icon > svg {
+    height: 1em;
+  }
+  /* Spinner durante o router.refresh (troca de idioma). */
+  .lang-dropdown__spin {
+    animation: lang-dropdown-spin 0.8s linear infinite;
+    transform-origin: center;
+  }
+  @keyframes lang-dropdown-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Header — icon-only globe */
+  .lang-dropdown--header .lang-dropdown__trigger {
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.15s ease;
+  }
+  .lang-dropdown--header .lang-dropdown__trigger:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+  }
+  .lang-dropdown__globe {
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
+  }
+  .lang-dropdown__globe > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Footer — pill with globe + label */
+  .lang-dropdown--footer .lang-dropdown__trigger {
+    border: 1px solid var(--color-privacy-7, rgba(255, 255, 255, 0.5));
+    border-radius: 24px;
+    padding: 6px 14px;
+    gap: 8px;
+    color: var(--color-privacy-7, rgba(255, 255, 255, 0.7));
+    font-size: 0.875rem;
+  }
+  .lang-dropdown--footer .lang-dropdown__trigger:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+  }
+  .lang-dropdown__globe-i { font-size: 0.95em; }
+  .lang-dropdown__caret { font-size: 0.7em; opacity: 0.7; }
+
+  /* Menu panel */
+  .lang-dropdown__menu {
+    position: absolute;
+    z-index: 1000;
+    margin: 6px 0 0;
+    padding: 6px;
+    list-style: none;
+    min-width: 180px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    color: #1a1a1a;
+    font-size: 0.9rem;
+  }
+  .lang-dropdown--header .lang-dropdown__menu { right: 0; }
+  .lang-dropdown--footer .lang-dropdown__menu {
+    left: 0;
+    bottom: 100%;
+    margin: 0 0 6px;
+  }
+
+  .lang-dropdown__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .lang-dropdown__item:hover,
+  .lang-dropdown__item:focus-visible {
+    background-color: rgba(0, 0, 0, 0.05);
+    outline: none;
+  }
+  .lang-dropdown__item.is-active {
+    background-color: rgba(255, 29, 104, 0.06);
+    color: var(--color-privacy, #ff1d68);
+    font-weight: 600;
+  }
+  .lang-dropdown__item-short {
+    display: inline-block;
+    min-width: 28px;
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+    color: #6b7280;
+  }
+  .lang-dropdown__item.is-active .lang-dropdown__item-short {
+    color: var(--color-privacy, #ff1d68);
+  }
+  .lang-dropdown__item-label { flex: 1; }
+  .lang-dropdown__item-check { color: var(--color-privacy, #ff1d68); }
+</style><div class="lang-dropdown lang-dropdown--footer"><button type="button" class="lang-dropdown__trigger" aria-haspopup="listbox" aria-expanded="false" aria-busy="false" aria-label="Idioma atual: Português. Clique para alterar."><span class="lang-dropdown__icon lang-dropdown__globe-i" aria-hidden="true"><svg data-prefix="fal" data-icon="globe" class="svg-inline--fa fa-globe" role="img" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M317.5 420.1C295.4 465 271.5 480 256 480s-39.4-15-61.5-59.9c-19-38.6-32.1-91.3-34.2-148.1l191.4 0c-2.1 56.8-15.2 109.5-34.2 148.1zM351.7 240l-191.4 0c2.1-56.8 15.2-109.5 34.2-148.1 22.1-44.9 46-59.9 61.5-59.9s39.4 15 61.5 59.9c19 38.6 32.1 91.3 34.2 148.1zm32 32l95.7 0c-6.5 92.5-69.2 169.5-154.2 197.1 33-44.2 55.8-117.8 58.5-197.1zm95.7-32l-95.7 0c-2.7-79.3-25.5-152.9-58.5-197.1 85 27.6 147.7 104.6 154.2 197.1zm-351.2 0l-95.7 0c6.5-92.5 69.2-169.5 154.2-197.1-33 44.2-55.8 117.8-58.5 197.1zM32.6 272l95.7 0c2.7 79.3 25.5 152.9 58.5 197.1-85-27.6-147.7-104.6-154.2-197.1zM256 512a256 256 0 1 0 0-512 256 256 0 1 0 0 512z"></path></svg></span><span class="lang-dropdown__label">Português</span><span class="lang-dropdown__icon lang-dropdown__caret" aria-hidden="true"><svg data-prefix="fas" data-icon="chevron-down" class="svg-inline--fa fa-chevron-down" role="img" viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M201.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L224 338.7 54.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"></path></svg></span></button></div></div><div class="col-12 col-md-4"></div><div class="col-12 col-md-4 my-2 d-flex align-items-center justify-content-center justify-content-md-end"><div style="padding-right:14px;padding-top:2px"><a href="#" rel="noopener noreferrer" class="footer-social-link" aria-label="Instagram"><span><svg data-prefix="fab" data-icon="instagram" class="svg-inline--fa fa-instagram" role="img" viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M224.3 141a115 115 0 1 0 -.6 230 115 115 0 1 0 .6-230zm-.6 40.4a74.6 74.6 0 1 1 .6 149.2 74.6 74.6 0 1 1 -.6-149.2zm93.4-45.1a26.8 26.8 0 1 1 53.6 0 26.8 26.8 0 1 1 -53.6 0zm129.7 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM399 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"></path></svg></span></a></div><div><a href="#" rel="noopener noreferrer" class="footer-social-link" aria-label="YouTube"><span><img class="yt-icon" src="images/yt-outline-icon.svg" alt="link to youtube" width="50" height="50" style="height:auto"></span></a></div><div style="padding-left:12px"><a href="#" rel="noopener noreferrer" class="footer-social-link" aria-label="Twitter"><span><img class="twitter-x-icon" src="images/twitter-x-logo-grey.svg" alt="link to twitter" width="256" height="256" style="height:auto"></span></a></div></div><div class="col-12 mt-3 mt-md-5"><p class="footer-title text-center text-sm font-normal">©<!-- -->2026<!-- --> Privacy</p></div><div class="col-12 text-center"><span class="footer-title text-center text-xs mb-1">ORANGE SEA CORP, 80 main street, Po BOX 3200, Road Town, Tortola VG1110, Ilhas Virgens Britânicas</span><br><span class="footer-title text-center text-xs">QMS520 TECHNOLOGY INTERNATIONAL, LDA - Rua Castilho 213, 7º andar, Avenidas Novas, 1070-051 Lisboa, Portugal.</span></div></div></div></div></div><style>
+  .cookie-consent-hidden .cookie-container {
+    display: none;
+  }
+  .cookie-container {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #f1f1f1;
+    box-shadow: 0 2px 5px -2px #0d0b0b69;
+    z-index: 9999;
+  }
+  .cookie-description {
+    color: #212529;
+    text-align: left;
+  }
+  /* Link da política: #fe754f (privacy.css, !important) sobre #f1f1f1 dá 2,4:1.
+     Só tokens da paleta: --color-privacy-5 (#333) dá 12,6:1. Sublinhado pra não
+     depender só da cor. Fallback = valor do token em privacy.components.css, que
+     carrega sem bloquear a pintura (ver os tokens de 1ª pintura em globals.css). */
+  .cookie-description a {
+    color: var(--color-privacy-5, #333333) !important;
+    text-decoration: underline;
+  }
+  /* Pílula no laranja da marca com texto creme, só tokens da paleta (decisão de
+     marca, 04/11/2026): fundo laranja leva texto creme. Contraste 2,07:1 — abaixo
+     dos 4,5:1 do WCAG AA; o Lighthouse de acessibilidade mantém o nó reprovado
+     (nota 96, não 100). Antes era gradiente pêssego com texto branco (1,8–2,5:1),
+     que só escapava do auditor porque o axe não mede fundo em gradiente. */
+  .cookie-button {
+    width: 100%;
+    max-width: 250px;
+    font-size: 14px;
+    font-weight: 500; /* mesmo peso do botão de assinatura */
+    outline: none;
+    box-shadow: none;
+    border-radius: 30px;
+    padding: 8px 18px 9px;
+    background: var(--color-privacy, #f68d3d);
+    color: var(--color-privacy-4, #f4eee5);
+    border: none;
+    margin-left: 32px;
+    cursor: pointer;
+  }
+  .cookie-button:hover {
+    background: var(--color-privacy-3, #fd7350);
+  }
+  .cookie-button:active {
+    background: var(--color-privacy, #f68d3d);
+  }
+  @media (max-width: 768px) {
+    .cookie-container {
+      flex-direction: column;
+      padding: 20px;
+    }
+    .cookie-button {
+      margin-top: 24px;
+      margin-left: 0px;
+      max-width: 100%;
+    }
+  }
+</style><div class="cookie-container"><div class="cookie-description">Privacy utiliza cookies e tecnologias similares para fornecer, manter e melhorar nossos serviços. Se você aceitar, usaremos esses dados para personalização e análises associadas. Para mais informações, leia nossa <a href="#">Política de Privacidade</a>.</div><button type="button" class="cookie-button">Aceitar</button></div><!--$--><!--/$-->
+<script src="js/vue.global.prod.min.js"></script>
+<script src="js/vue-i18n.global.prod.min.js"></script>
+<script src="js/lodash.min.js"></script>
+<script src="js/moment.min.js"></script>
+<script src="js/pt-br.min_1.js"></script>
+<script src="js/es.min_1.js"></script>
+<script src="js/axios.min.js"></script>
+<script src="js/index.full.min.js"></script>
+<script src="js/pt-br.min.js"></script>
+<script src="js/es.min.js"></script>
+<script src="js/index.min.js"></script>
+<script src="js/privacy-web-wc-loader.umd.js"></script>
+<script src="js/clone-config.js"></script>
+<script src="js/clone-lock.js"></script>
+<script src="js/privacy-web-open-feed.umd.js"></script>
+<script src="js/clone-bootstrap.js"></script>
+
+
+</body></html>

@@ -1,0 +1,1 @@
+!function(){let i=null;i={setWcHeight({wc:i,padding:t}){i.setAttribute("height",`calc(100svh - ${t}px)`)},calc({wc:i,paddingTop:t=65}){this.setWcHeight({wc:i,padding:t})},init({wc:i,paddingTop:t}){this.calc({wc:i,paddingTop:t}),window.addEventListener("resize",()=>this.calc({wc:i,paddingTop:t}))}},window.heightCalculator=i}();
