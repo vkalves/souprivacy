@@ -340,7 +340,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
       <img class="post-avatar" src="images/perfil.webp?v=4" alt="">
       <div>
         <p class="post-name">Luara Antunes <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
-        <p class="post-username">@luaraantunes <span class="post-date">· 03 de dez.</span></p>
+        <p class="post-username">@luaraantunes <span class="post-date" data-dias-atras="0">· 03 de dez.</span></p>
       </div>
       <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
     </div>
@@ -373,7 +373,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
       <img class="post-avatar" src="images/perfil.webp?v=4" alt="">
       <div>
         <p class="post-name">Luara Antunes <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
-        <p class="post-username">@luaraantunes <span class="post-date">· 28 de nov.</span></p>
+        <p class="post-username">@luaraantunes <span class="post-date" data-dias-atras="2">· 01 de dez.</span></p>
       </div>
       <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
     </div>
@@ -1036,6 +1036,44 @@ function sairSite18(){
         if(outro !== item && outro.open) outro.open = false;
       });
     });
+  });
+})();
+
+/* ===== datas automáticas das postagens =====
+   data-dias-atras="0"  -> hoje
+   data-dias-atras="2"  -> dois dias antes de hoje
+   Referência: fuso de São Paulo (America/Sao_Paulo). */
+(function atualizarDatasPostagens(){
+  var MESES = ['jan.','fev.','mar.','abr.','mai.','jun.','jul.','ago.','set.','out.','nov.','dez.'];
+  var FUSO = 'America/Sao_Paulo';
+
+  function hojeNoFuso(){
+    var agora = new Date();
+    try {
+      var partes = new Intl.DateTimeFormat('en-CA', {
+        timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(agora);
+      var ano, mes, dia;
+      for (var i = 0; i < partes.length; i++) {
+        if (partes[i].type === 'year') ano = parseInt(partes[i].value, 10);
+        if (partes[i].type === 'month') mes = parseInt(partes[i].value, 10);
+        if (partes[i].type === 'day') dia = parseInt(partes[i].value, 10);
+      }
+      if (ano && mes && dia) return Date.UTC(ano, mes - 1, dia, 12);
+    } catch(e){}
+    return Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate(), 12);
+  }
+
+  function formatarData(diasAtras){
+    var d = new Date(hojeNoFuso() - diasAtras * 86400000);
+    var dia = d.getUTCDate();
+    return (dia < 10 ? '0' + dia : String(dia)) + ' de ' + MESES[d.getUTCMonth()];
+  }
+
+  document.querySelectorAll('[data-dias-atras]').forEach(function(el){
+    var dias = parseInt(el.getAttribute('data-dias-atras'), 10);
+    if (isNaN(dias) || dias < 0) return;
+    el.textContent = '\u00b7 ' + formatarData(dias);
   });
 })();
 </script>
