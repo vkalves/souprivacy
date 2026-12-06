@@ -1,0 +1,7 @@
+/privacy / 302
+/privacy/ / 302
+/privacy/* / 302
+/Luaraantunes /luaraantunes/ 302
+/Luaraantunes/ /luaraantunes/ 302
+/:slug /site.html 200
+/:slug/ /site.html 200
