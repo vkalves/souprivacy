@@ -15,12 +15,18 @@ const RESERVED_SLUGS = new Set([
   'fonts',
   'styles',
   'webcomponents',
-  'aws'
+  'aws',
+  'privacy'
 ]);
 
 export async function onRequest(context) {
   const { request, env, params } = context;
   const slug = String(params.slug || '').trim();
+
+  // O site agora vive na raiz; /privacy é apenas um endereço antigo.
+  if (slug.toLowerCase() === 'privacy') {
+    return Response.redirect(new URL('/', request.url).toString(), 302);
+  }
 
   if (!slug || slug.includes('.') || RESERVED_SLUGS.has(slug.toLowerCase())) {
     return context.next();
