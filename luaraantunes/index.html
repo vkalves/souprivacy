@@ -549,7 +549,22 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
           <span class="checkout-price" id="chkPreco">R$ 25,00</span>
         </div>
 
-        <button class="checkout-cta" id="chkFinalizarBtn" type="button" onclick="iniciarPagamentoPix()">
+        <form id="chkPixBuyer">
+          <div class="chk-delivery-input-wrap">
+            <label for="chkPixName">Nome completo</label>
+            <input class="chk-delivery-input" id="chkPixName" name="name" autocomplete="name" required minlength="3" maxlength="100">
+          </div>
+          <div class="chk-delivery-input-wrap">
+            <label for="chkPixEmail">E-mail</label>
+            <input class="chk-delivery-input" id="chkPixEmail" name="email" type="email" autocomplete="email" required maxlength="120">
+          </div>
+          <div class="chk-delivery-input-wrap">
+            <label for="chkPixPhone">Telefone com DDD</label>
+            <input class="chk-delivery-input" id="chkPixPhone" name="phone" type="tel" autocomplete="tel" required maxlength="24">
+          </div>
+        </form>
+
+        <button class="checkout-cta" id="chkFinalizarBtn" type="submit" form="chkPixBuyer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           <span id="chkFinalizarTxt">FINALIZAR COMPRA</span>
         </button>
@@ -558,7 +573,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
         <p class="checkout-disclaimer">Pagamento único via PIX · Acesso liberado após aprovação</p>
       </div>
 
-      <!-- Passo 2: QR Code & Copia e Cola (WiinPay) -->
+      <!-- Passo 2: QR Code e Pix Copia e Cola -->
       <div id="chkForm" style="display:none">
         <div class="checkout-pix-step-head">
           <span class="checkout-pix-step-plan" id="chkPixPlano">Plano Mensal</span>
@@ -636,7 +651,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 <div class="action-toast" id="actionToast" role="status" aria-live="polite">Para interagir, assine</div>
 
 <script>
-/* ===== planos (preço validado no servidor: pix.php) ===== */
+/* ===== planos (preço validado no servidor: /api/luara-pix) ===== */
 var PLANOS = {
   mensal:     { label: 'Plano Mensal',             preco: 25.00 },
   trimestral: { label: 'VIP + Chamada de Vídeo',   preco: 45.00 },
@@ -645,6 +660,7 @@ var PLANOS = {
   vipblack:   { label: 'Super Combo VIP (Black)',  preco: 39.90 }
 };
 var txAtual = '', checkIv = null;
+var checkoutSession = 0, compradorPix = null;
 
 /* pulso dos planos especiais: só após o primeiro scroll e depois do pulso do mensal */
 (function(){
@@ -846,6 +862,19 @@ function selecionarEntrega(tipo){
   if(errEl){ errEl.style.display = 'none'; errEl.textContent = ''; }
 }
 
+async function gerarPixLuara(plano, client){
+  var r = await fetch('/api/luara-pix', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plano: plano, client: client })
+  });
+  var d = await r.json().catch(function(){ return {}; });
+  if(!r.ok || !d.pix_copia_cola || !d.checkout_token){
+    throw new Error(d.error || 'Não foi possível gerar o Pix agora. Tente novamente.');
+  }
+  return d;
+}
+
 async function avancarPosPagamento(){
   var errEl = document.getElementById('chkDeliveryError');
   errEl.style.display = 'none'; errEl.textContent = '';
@@ -867,40 +896,30 @@ async function avancarPosPagamento(){
   }
 
   var btn = document.getElementById('chkDeliveryBtn');
+  if(btn.disabled || !compradorPix) return;
+  var session = checkoutSession;
   btn.disabled = true;
   btn.textContent = 'GERANDO PIX...';
-  etapaPagamento = 'extra12';
-  txAtual = 'ext_' + Date.now();
-  var code = '', errMsg = '';
+  var pix;
   try{
-    var r = await fetch('/api/pix', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amount: 12.00,
-        plano: 'extra12',
-        description: 'Luara Antunes — Etapa Final (' + entregaEscolhida + ')',
-        external_id: txAtual
-      })
-    });
-    var d = await r.json().catch(function(){ return {}; });
-    if(r.ok && (d.pix_copia_cola || d.qr_code)){
-      code = d.pix_copia_cola || d.qr_code;
-      txAtual = d.transaction_id || d.paymentId || txAtual;
-    } else {
-      errMsg = d.error || 'Não foi possível gerar o Pix agora. Tente novamente.';
-    }
+    pix = await gerarPixLuara('extra12', compradorPix);
   } catch(e){
-    errMsg = 'Erro de conexão ao gerar o Pix. Tente novamente.';
-  }
-  btn.disabled = false;
-  btn.textContent = 'Continuar';
-  if(!code){
-    errEl.textContent = errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
-    errEl.style.display = 'block';
+    if(session === checkoutSession){
+      errEl.textContent = e instanceof TypeError ? 'Erro de conexão ao gerar o Pix. Tente novamente.' : e.message;
+      errEl.style.display = 'block';
+    }
     return;
+  } finally {
+    if(session === checkoutSession){
+      btn.disabled = false;
+      btn.textContent = 'Continuar';
+    }
   }
 
+  if(session !== checkoutSession) return;
+  etapaPagamento = 'extra12';
+  txAtual = pix.checkout_token;
+  var code = pix.pix_copia_cola;
   document.getElementById('chkPixPlano').textContent = 'Liberação de Acesso';
   document.getElementById('chkPixPreco').textContent = brl(12.00);
   document.getElementById('chkPago').style.display = 'none';
@@ -913,6 +932,9 @@ async function avancarPosPagamento(){
 
 function abrirCheckout(plano){
   var p=PLANOS[plano]; if(!p) return;
+  checkoutSession++;
+  txAtual = '';
+  compradorPix = null;
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
   etapaPagamento = 'plano';
   selecionarPlanoCheckout(plano);
@@ -927,15 +949,22 @@ function abrirCheckout(plano){
   var btn=document.getElementById('chkFinalizarBtn');
   btn.disabled=false;
   document.getElementById('chkFinalizarTxt').textContent='FINALIZAR COMPRA';
+  var deliveryBtn = document.getElementById('chkDeliveryBtn');
+  deliveryBtn.disabled = false;
+  deliveryBtn.textContent = 'Continuar';
   travarScrollFundo(true);
   document.getElementById('checkoutOverlay').classList.add('show');
 }
 function fecharCheckout(){
+  checkoutSession++;
+  txAtual = '';
+  compradorPix = null;
   document.getElementById('checkoutOverlay').classList.remove('show');
   travarScrollFundo(false);
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
 }
 function voltarResumo(){
+  txAtual = '';
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
   document.getElementById('chkForm').style.display='none';
   if(etapaPagamento === 'extra12'){
@@ -956,45 +985,50 @@ function copiarPix(){
   if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(inp.value).then(ok).catch(function(){ inp.select(); try{document.execCommand('copy');ok();}catch(e){} }); }
   else { inp.select(); try{document.execCommand('copy');ok();}catch(e){} }
 }
+document.getElementById('chkPixBuyer').addEventListener('submit', function(e){
+  e.preventDefault();
+  iniciarPagamentoPix();
+});
 async function iniciarPagamentoPix(){
-  var p=PLANOS[planoAtual]; if(!p) return;
-  etapaPagamento = 'plano';
+  var plano = planoAtual;
+  var p=PLANOS[plano]; if(!p) return;
   var btn=document.getElementById('chkFinalizarBtn');
+  if(btn.disabled) return;
   var btnTxt=document.getElementById('chkFinalizarTxt');
   var errEl=document.getElementById('chkErrorMsg');
   errEl.style.display='none'; errEl.textContent='';
-  btn.disabled=true;
-  btnTxt.textContent='GERANDO PIX...';
-  txAtual='sub_'+Date.now();
-  var code='', errMsg='';
-  try{
-    var r=await fetch('/api/pix',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        amount:p.preco,
-        plano:planoAtual,
-        description:'Luara Antunes — '+p.label,
-        external_id:txAtual
-      })
-    });
-    var d=await r.json().catch(function(){ return {}; });
-    if(r.ok && (d.pix_copia_cola || d.qr_code)){
-      code=d.pix_copia_cola || d.qr_code;
-      txAtual=d.transaction_id || d.paymentId || txAtual;
-    }else{
-      errMsg=d.error || 'Não foi possível gerar o Pix agora. Tente novamente.';
-    }
-  }catch(e){
-    errMsg='Erro de conexão ao gerar o Pix. Tente novamente.';
-  }
-  btn.disabled=false;
-  btnTxt.textContent='FINALIZAR COMPRA';
-  if(!code){
-    errEl.textContent=errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
-    errEl.style.display='block';
+  var form = document.getElementById('chkPixBuyer');
+  if(!form.reportValidity()) return;
+  var client = Object.fromEntries(new FormData(form));
+  if(!/^\d{10,13}$/.test(client.phone.replace(/\D/g, ''))){
+    errEl.textContent = 'Informe um telefone válido com DDD.';
+    errEl.style.display = 'block';
+    form.elements.phone.focus();
     return;
   }
+  var session = checkoutSession;
+  btn.disabled=true;
+  btnTxt.textContent='GERANDO PIX...';
+  var pix;
+  try{
+    pix = await gerarPixLuara(plano, client);
+  }catch(e){
+    if(session === checkoutSession){
+      errEl.textContent = e instanceof TypeError ? 'Erro de conexão ao gerar o Pix. Tente novamente.' : e.message;
+      errEl.style.display = 'block';
+    }
+    return;
+  } finally {
+    if(session === checkoutSession){
+      btn.disabled = false;
+      btnTxt.textContent = 'FINALIZAR COMPRA';
+    }
+  }
+  if(session !== checkoutSession) return;
+  etapaPagamento = 'plano';
+  compradorPix = client;
+  txAtual = pix.checkout_token;
+  var code = pix.pix_copia_cola;
   var idEl=document.querySelector('.checkout-identity');
   if(idEl) idEl.style.display='none';
   document.getElementById('chkStepSummary').style.display='none';
@@ -1011,12 +1045,21 @@ function iniciarPollingStatus(intervalo){
   checkIv=setInterval(verificarStatusPix, intervalo || 5000);
 }
 async function verificarStatusPix(){
+  var token = txAtual;
+  if(!token) return false;
   try{
-    var r=await fetch('/api/check-pix?id='+encodeURIComponent(txAtual));
+    var r=await fetch('/api/luara-pix?token='+encodeURIComponent(token), { cache: 'no-store' });
     if(r.ok){
       var d=await r.json();
+      if(token !== txAtual) return false;
+      if(d.status==='closed'){
+        clearInterval(checkIv); checkIv=null; txAtual='';
+        document.getElementById('chkStatusText').textContent='Este Pix foi encerrado. Volte para gerar outro.';
+        return false;
+      }
       if(d.status==='paid'){
         if(checkIv){ clearInterval(checkIv); checkIv=null; }
+        txAtual = '';
         if(etapaPagamento === 'extra12'){
           window.location.href = 'https://www.souprivacy.com';
           return true;
@@ -1031,9 +1074,11 @@ async function verificarStatusPix(){
 }
 async function consultarAgora(){
   var st=document.getElementById('chkStatusText');
+  var token = txAtual;
+  if(!token) return;
   if(st) st.textContent='Verificando pagamento...';
   var pago=await verificarStatusPix();
-  if(!pago && st){
+  if(!pago && st && token === txAtual){
     st.textContent='Pagamento ainda não identificado. Aguarde alguns segundos…';
     iniciarPollingStatus(3000);
   }
