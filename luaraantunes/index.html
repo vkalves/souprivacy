@@ -549,7 +549,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
           <span class="checkout-price" id="chkPreco">R$ 25,00</span>
         </div>
 
-        <form id="chkPixBuyer">
+        <form id="chkPixBuyer" hidden novalidate>
           <div class="chk-delivery-input-wrap">
             <label for="chkPixName">Nome completo</label>
             <input class="chk-delivery-input" id="chkPixName" name="name" autocomplete="name" required minlength="3" maxlength="100">
@@ -863,16 +863,52 @@ function selecionarEntrega(tipo){
 }
 
 async function gerarPixLuara(plano, client){
-  var r = await fetch('/api/luara-pix', {
+  var caminho = '/api/luara-pix';
+  var payload = { plano: plano, client: client };
+  if(!client){
+    var extra = plano === 'extra12';
+    caminho = '/api/pix';
+    payload = {
+      plano: plano,
+      amount: extra ? 12 : PLANOS[plano].preco,
+      description: 'Luara Antunes — ' + (extra ? 'Etapa Final (' + entregaEscolhida + ')' : PLANOS[plano].label),
+      external_id: (extra ? 'ext_' : 'sub_') + Date.now()
+    };
+  }
+  var r = await fetch(caminho, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plano: plano, client: client })
+    body: JSON.stringify(payload)
   });
   var d = await r.json().catch(function(){ return {}; });
-  if(!r.ok || !d.pix_copia_cola || !d.checkout_token){
+  var code = d.pix_copia_cola || d.qr_code;
+  var id = d.transaction_id || d.paymentId || payload.external_id;
+  var statusUrl = client
+    ? d.checkout_token && '/api/luara-pix?token=' + encodeURIComponent(d.checkout_token)
+    : '/api/check-pix?id=' + encodeURIComponent(id);
+  if(!r.ok || !code || !statusUrl){
     throw new Error(d.error || 'Não foi possível gerar o Pix agora. Tente novamente.');
   }
-  return d;
+  return { code: code, statusUrl: statusUrl };
+}
+
+async function verificarDisponibilidadeOmegaPay(session, btn){
+  var form = document.getElementById('chkPixBuyer');
+  var controller = new AbortController();
+  var timeout = setTimeout(function(){ controller.abort(); }, 2000);
+  try{
+    var r = await fetch('/api/luara-pix?ready=1', { cache: 'no-store', signal: controller.signal });
+    if(!r.ok) return;
+    var d = await r.json();
+    if(session === checkoutSession && d.gateway === 'omegapay' && d.ready === true){
+      form.hidden = false;
+    }
+  } catch(e) {
+    // O Pix atual segue disponível se a OmegaPay ainda não responder.
+  } finally {
+    clearTimeout(timeout);
+    if(session === checkoutSession) btn.disabled = false;
+  }
 }
 
 async function avancarPosPagamento(){
@@ -896,7 +932,7 @@ async function avancarPosPagamento(){
   }
 
   var btn = document.getElementById('chkDeliveryBtn');
-  if(btn.disabled || !compradorPix) return;
+  if(btn.disabled) return;
   var session = checkoutSession;
   btn.disabled = true;
   btn.textContent = 'GERANDO PIX...';
@@ -918,8 +954,8 @@ async function avancarPosPagamento(){
 
   if(session !== checkoutSession) return;
   etapaPagamento = 'extra12';
-  txAtual = pix.checkout_token;
-  var code = pix.pix_copia_cola;
+  txAtual = pix.statusUrl;
+  var code = pix.code;
   document.getElementById('chkPixPlano').textContent = 'Liberação de Acesso';
   document.getElementById('chkPixPreco').textContent = brl(12.00);
   document.getElementById('chkPago').style.display = 'none';
@@ -947,7 +983,9 @@ function abrirCheckout(plano){
   var errEl=document.getElementById('chkErrorMsg');
   errEl.style.display='none'; errEl.textContent='';
   var btn=document.getElementById('chkFinalizarBtn');
-  btn.disabled=false;
+  btn.disabled=true;
+  document.getElementById('chkPixBuyer').hidden = true;
+  verificarDisponibilidadeOmegaPay(checkoutSession, btn);
   document.getElementById('chkFinalizarTxt').textContent='FINALIZAR COMPRA';
   var deliveryBtn = document.getElementById('chkDeliveryBtn');
   deliveryBtn.disabled = false;
@@ -998,13 +1036,16 @@ async function iniciarPagamentoPix(){
   var errEl=document.getElementById('chkErrorMsg');
   errEl.style.display='none'; errEl.textContent='';
   var form = document.getElementById('chkPixBuyer');
-  if(!form.reportValidity()) return;
-  var client = Object.fromEntries(new FormData(form));
-  if(!/^\d{10,13}$/.test(client.phone.replace(/\D/g, ''))){
-    errEl.textContent = 'Informe um telefone válido com DDD.';
-    errEl.style.display = 'block';
-    form.elements.phone.focus();
-    return;
+  var client = null;
+  if(!form.hidden){
+    if(!form.reportValidity()) return;
+    client = Object.fromEntries(new FormData(form));
+    if(!/^\d{10,13}$/.test(client.phone.replace(/\D/g, ''))){
+      errEl.textContent = 'Informe um telefone válido com DDD.';
+      errEl.style.display = 'block';
+      form.elements.phone.focus();
+      return;
+    }
   }
   var session = checkoutSession;
   btn.disabled=true;
@@ -1027,8 +1068,8 @@ async function iniciarPagamentoPix(){
   if(session !== checkoutSession) return;
   etapaPagamento = 'plano';
   compradorPix = client;
-  txAtual = pix.checkout_token;
-  var code = pix.pix_copia_cola;
+  txAtual = pix.statusUrl;
+  var code = pix.code;
   var idEl=document.querySelector('.checkout-identity');
   if(idEl) idEl.style.display='none';
   document.getElementById('chkStepSummary').style.display='none';
@@ -1048,7 +1089,7 @@ async function verificarStatusPix(){
   var token = txAtual;
   if(!token) return false;
   try{
-    var r=await fetch('/api/luara-pix?token='+encodeURIComponent(token), { cache: 'no-store' });
+    var r=await fetch(token, { cache: 'no-store' });
     if(r.ok){
       var d=await r.json();
       if(token !== txAtual) return false;

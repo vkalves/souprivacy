@@ -15,6 +15,10 @@ Parameters:
     Type: String
     Default: ''
     NoEcho: true
+  OmegaPayLuaraEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
 
 Globals:
   Function:
@@ -211,6 +215,7 @@ Resources:
         Variables:
           OMEGAPAY_LUARA_CLIENT_ID: !Ref OmegaPayLuaraClientId
           OMEGAPAY_LUARA_CLIENT_SECRET: !Ref OmegaPayLuaraClientSecret
+          OMEGAPAY_LUARA_ENABLED: !Ref OmegaPayLuaraEnabled
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ProfilesTable

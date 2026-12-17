@@ -46,6 +46,10 @@ export async function handleLuaraPix({ method, body, query }, json) {
 
   const publicKey = process.env.OMEGAPAY_LUARA_CLIENT_ID;
   const secret = process.env.OMEGAPAY_LUARA_CLIENT_SECRET;
+  if (method === 'GET' && query.ready === '1') {
+    const ready = Boolean(publicKey && secret && process.env.OMEGAPAY_LUARA_ENABLED === 'true');
+    return json(200, { gateway: 'omegapay', ready });
+  }
   if (!publicKey || !secret) {
     return json(503, { error: 'Pagamento Pix indisponível no momento.' });
   }
