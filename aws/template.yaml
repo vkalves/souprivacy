@@ -7,6 +7,18 @@ Parameters:
     Type: String
     Default: valdickalves19@gmail.com
     Description: E-mail do administrador principal
+  OmegaPayLuaraClientId:
+    Type: String
+    Default: ''
+    NoEcho: true
+  OmegaPayLuaraClientSecret:
+    Type: String
+    Default: ''
+    NoEcho: true
+  OmegaPayLuaraEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
 
 Globals:
   Function:
@@ -199,6 +211,11 @@ Resources:
     Properties:
       CodeUri: backend/
       Handler: index.handler
+      Environment:
+        Variables:
+          OMEGAPAY_LUARA_CLIENT_ID: !Ref OmegaPayLuaraClientId
+          OMEGAPAY_LUARA_CLIENT_SECRET: !Ref OmegaPayLuaraClientSecret
+          OMEGAPAY_LUARA_ENABLED: !Ref OmegaPayLuaraEnabled
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ProfilesTable
