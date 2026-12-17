@@ -10,6 +10,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { handleLuaraPix } from './luara-pix.mjs';
 
 const REGION = process.env.AWS_REGION || 'us-east-1';
 const PROFILES_TABLE = process.env.PROFILES_TABLE || 'SouPrivacyProfiles';
@@ -115,6 +116,8 @@ export async function handler(event) {
   }
 
   try {
+    if (path === '/api/luara-pix') return handleLuaraPix({ method, body, query }, json);
+
     // 1. Config pública
     if (path === '/api/config' && method === 'GET') {
       return json(200, {

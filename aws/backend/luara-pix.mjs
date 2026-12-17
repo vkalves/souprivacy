@@ -37,17 +37,17 @@ function readBuyer(value) {
   return { name, email, phone };
 }
 
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST' && req.method !== 'GET') {
-    res.setHeader('Allow', 'GET, POST');
-    return res.status(405).json({ error: 'Método não permitido.' });
+export async function handleLuaraPix({ method, body, query }, json) {
+  if (method !== 'POST' && method !== 'GET') {
+    const response = json(405, { error: 'Método não permitido.' });
+    response.headers.Allow = 'GET, POST';
+    return response;
   }
 
   const publicKey = process.env.OMEGAPAY_LUARA_CLIENT_ID;
   const secret = process.env.OMEGAPAY_LUARA_CLIENT_SECRET;
   if (!publicKey || !secret) {
-    return res.status(503).json({ error: 'Pagamento Pix indisponível no momento.' });
+    return json(503, { error: 'Pagamento Pix indisponível no momento.' });
   }
 
   const headers = {
@@ -57,39 +57,33 @@ export default async function handler(req, res) {
   };
 
   try {
-    if (req.method === 'GET') {
-      const identifier = getVerifiedIdentifier(req.query?.token, secret);
-      if (!identifier) return res.status(400).json({ error: 'Pagamento inválido.' });
+    if (method === 'GET') {
+      const identifier = getVerifiedIdentifier(query.token, secret);
+      if (!identifier) return json(400, { error: 'Pagamento inválido.' });
 
-      const query = new URLSearchParams({ clientIdentifier: identifier });
-      const response = await fetch(OMEGAPAY_URL + '/gateway/transactions?' + query, {
+      const lookup = new URLSearchParams({ clientIdentifier: identifier });
+      const response = await fetch(OMEGAPAY_URL + '/gateway/transactions?' + lookup, {
         headers,
         signal: AbortSignal.timeout(8000),
       });
-      if (!response.ok) return res.status(502).json({ error: 'Não foi possível consultar o Pix.' });
+      if (!response.ok) return json(502, { error: 'Não foi possível consultar o Pix.' });
 
       const result = await response.json();
       const transaction = result.data ?? result;
       const status = transaction.status;
       if (transaction.clientIdentifier !== identifier || typeof status !== 'string') {
-        return res.status(502).json({ error: 'Não foi possível confirmar o Pix.' });
+        return json(502, { error: 'Não foi possível confirmar o Pix.' });
       }
-      if (status === 'COMPLETED') return res.status(200).json({ status: 'paid' });
-      return res.status(200).json({ status: CLOSED_STATUSES.has(status) ? 'closed' : 'pending' });
+      if (status === 'COMPLETED') return json(200, { status: 'paid' });
+      return json(200, { status: CLOSED_STATUSES.has(status) ? 'closed' : 'pending' });
     }
 
-    let body;
-    try {
-      body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    } catch {
-      return res.status(400).json({ error: 'Dados de pagamento inválidos.' });
-    }
     const planKey = body?.plano;
     const plan = typeof planKey === 'string' && Object.hasOwn(PLANS, planKey) && PLANS[planKey];
-    if (!plan) return res.status(400).json({ error: 'Plano inválido.' });
+    if (!plan) return json(400, { error: 'Plano inválido.' });
 
     const client = readBuyer(body.client);
-    if (!client) return res.status(400).json({ error: 'Informe nome, e-mail e telefone com DDD válidos.' });
+    if (!client) return json(400, { error: 'Informe nome, e-mail e telefone com DDD válidos.' });
 
     const identifier = 'luara_' + randomUUID();
     const response = await fetch(OMEGAPAY_URL + '/gateway/pix/receive', {
@@ -103,20 +97,20 @@ export default async function handler(req, res) {
       }),
       signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok) return res.status(502).json({ error: 'Não foi possível gerar o Pix agora.' });
+    if (!response.ok) return json(502, { error: 'Não foi possível gerar o Pix agora.' });
 
     const result = await response.json();
     const charge = result.data ?? result;
     const code = charge.pix?.qrCode ?? charge.pixInformation?.qrCode ?? charge.pix?.qr_code;
     if (typeof code !== 'string' || !code.trim() || charge.status === 'FAILED') {
-      return res.status(502).json({ error: 'A OmegaPay não devolveu um código Pix.' });
+      return json(502, { error: 'A OmegaPay não devolveu um código Pix.' });
     }
 
-    return res.status(200).json({
+    return json(200, {
       pix_copia_cola: code,
       checkout_token: identifier + '.' + sign(identifier, secret),
     });
   } catch {
-    return res.status(502).json({ error: 'Falha ao comunicar com a OmegaPay. Tente novamente.' });
+    return json(502, { error: 'Falha ao comunicar com a OmegaPay. Tente novamente.' });
   }
 }
