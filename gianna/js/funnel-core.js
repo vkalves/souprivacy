@@ -7,8 +7,8 @@
 
 window.FunnelConfig = {
   modelName: 'Luara Antunes',
-  modelHandle: '@luaraantunes',
-  storageKey: 'luaraantunes_funnel_state',
+  modelHandle: '@gianna',
+  storageKey: 'gianna_funnel_state',
   whatsappNumber: '55619707015556',
   whatsappLink: 'https://wa.me/55619707015556'
 };
