@@ -4,7 +4,7 @@ import { getSupabaseEnv, sbFetch } from './_supabase.js';
 import { forwardToAwsIfSet } from './_awsProxy.js';
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
-const DEFAULT_API_KEY = 'c3794fb9226475b84c37878e81ab32acb9752dfa2c9acbc8762bbc77e67c5202';
+const DEFAULT_API_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
 const PLAN_PRICES = {
   mensal: 25.00,
   trimestral: 45.00,
@@ -30,6 +30,7 @@ export default async function handler(req, res) {
     const slug = String(body.slug || '').trim().toLowerCase();
 
     let apiKey = process.env.WIINPAY_API_KEY || DEFAULT_API_KEY;
+    if (slug === 'katiasoares') apiKey = 'c3794fb9226475b84c37878e81ab32acb9752dfa2c9acbc8762bbc77e67c5202';
     let siteId = body.site_id || null;
     let userId = null;
     let amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
