@@ -23,7 +23,7 @@ const CLIENT_ID = process.env.COGNITO_CLIENT_ID || '';
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'valdickalves19@gmail.com').toLowerCase();
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
-const DEFAULT_WIINPAY_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
+const DEFAULT_WIINPAY_KEY = 'c3794fb9226475b84c37878e81ab32acb9752dfa2c9acbc8762bbc77e67c5202';
 const PLAN_PRICES = { mensal: 25.00, trimestral: 45.00, semestral: 80.00, extra12: 12.00 };
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }));
