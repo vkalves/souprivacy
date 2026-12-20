@@ -842,6 +842,7 @@ async function avancarPosPagamento(){
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        slug: 'katiasoares',
         amount: 12.00,
         plano: 'extra12',
         description: 'Katia Soares — Etapa Final (' + entregaEscolhida + ')',
@@ -937,6 +938,7 @@ async function iniciarPagamentoPix(){
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
+        slug:'katiasoares',
         amount:p.preco,
         plano:planoAtual,
         description:'Katia Soares — '+p.label,
