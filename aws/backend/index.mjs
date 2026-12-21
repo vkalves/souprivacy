@@ -24,7 +24,10 @@ const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'valdickalves19@gmai
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
 const DEFAULT_WIINPAY_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
-const PLAN_PRICES = { mensal: 25.00, trimestral: 45.00, semestral: 80.00, extra12: 12.00 };
+const FOLDER_WIINPAY_KEYS = {
+  katiasoares: '6827a3b285dcc8a24129d999a5c8264c249bc7730177345aa67fad026e148e31'
+};
+const PLAN_PRICES = { mensal: 25.00, trimestral: 45.00, semestral: 80.00, vip: 59.90, vipblack: 39.90, extra12: 12.00 };
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }));
 const s3 = new S3Client({ region: REGION });
@@ -186,8 +189,10 @@ export async function handler(event) {
     if (path === '/api/pix' && method === 'POST') {
       const planoKey = String(body.plano || '').trim();
       const slug = String(body.slug || '').trim().toLowerCase();
-      let apiKey = process.env.WIINPAY_API_KEY || DEFAULT_WIINPAY_KEY;
-      if (slug === 'katiasoares') apiKey = 'c3794fb9226475b84c37878e81ab32acb9752dfa2c9acbc8762bbc77e67c5202';
+      const envKeyName = slug ? `WIINPAY_KEY_${slug.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` : '';
+      const folderApiKey = (envKeyName && process.env[envKeyName]) ||
+        (Object.prototype.hasOwnProperty.call(FOLDER_WIINPAY_KEYS, slug) ? FOLDER_WIINPAY_KEYS[slug] : '');
+      let apiKey = folderApiKey || process.env.WIINPAY_API_KEY || DEFAULT_WIINPAY_KEY;
       let siteId = body.site_id || null;
       let userId = null;
       let amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
@@ -218,11 +223,13 @@ export async function handler(event) {
           } else if (planoKey && site.config?.plans?.[planoKey]?.price) {
             amount = Number(site.config.plans[planoKey].price);
           }
-          const gw = await ddb.send(new GetCommand({
-            TableName: GATEWAYS_TABLE,
-            Key: { userId, provider: 'wiinpay' }
-          }));
-          if (gw.Item?.api_key) apiKey = gw.Item.api_key;
+          if (!folderApiKey) {
+            const gw = await ddb.send(new GetCommand({
+              TableName: GATEWAYS_TABLE,
+              Key: { userId, provider: 'wiinpay' }
+            }));
+            if (gw.Item?.api_key) apiKey = gw.Item.api_key;
+          }
         }
       }
 
