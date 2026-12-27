@@ -1,10 +1,12 @@
 <!DOCTYPE html><html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<base href="/helenasantos/">
-<title>Helena Santos</title>
-<meta name="robots" content="noindex">
-<link rel="icon" href="images/perfil.svg" type="image/svg+xml">
+<base href="/sarahreis/">
+<title>Sarah Reis | Privacy</title>
+<link rel="icon" href="images/faviconV2.png" type="image/png">
+<link rel="preload" href="images/banner.webp?v=2" as="image" type="image/webp">
+<link rel="preload" href="images/perfil.webp?v=2" as="image" type="image/webp">
+<script src="js/nx.js" defer=""></script>
 <style>
 /* ===== Design do perfil (fiel ao original) ===== */
 :root{
@@ -50,6 +52,7 @@ button{font-family:inherit}
 .avatar-wrap{position:relative;width:90px;height:90px;flex:0 0 auto;z-index:2}
 .avatar-container{width:100%;height:100%;border-radius:50%;border:4px solid #fff;overflow:hidden;background:#fff;box-shadow:0 2px 5px var(--avatar-shadow);position:relative;z-index:2}
 .profile-photo{width:100%;height:100%;object-fit:cover}
+.online-dot{position:absolute;right:3.4px;bottom:3.4px;width:19px;height:19px;border:2.5px solid #fff;border-radius:50%;background:#22c55e;z-index:3;pointer-events:none}
 .profile-stats{display:flex;gap:12px;padding-bottom:10px;font-size:.8rem;color:var(--text-gray);font-weight:600}
 .profile-stats span{display:inline-flex;align-items:center;gap:4px}
 .profile-stats svg{width:13px;height:13px;flex:none}
@@ -59,6 +62,7 @@ button{font-family:inherit}
 .badge path:last-child{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .username{color:var(--text-gray);font-size:.85rem;margin-bottom:8px}
 .bio{font-size:.9rem;line-height:1.4;margin-bottom:10px}
+.bio-emoji{height:18px;width:auto;display:inline-block;vertical-align:-4px;margin-left:2px}
 .instagram-link{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:none;border-radius:50%;background:var(--ig-circle-bg);margin-top:5px}
 .instagram-link svg{width:18px;height:18px}
 
@@ -147,6 +151,8 @@ body.specials-pulse .plan-btn[onclick*="semestral"]{animation:plan-size-pulse 1.
 .faq-item summary::after{content:'+';flex:0 0 auto;color:var(--orange-primary);font-size:1.05rem;font-weight:500;line-height:1}
 .faq-item[open] summary::after{content:'−'}
 .faq-item p{color:var(--text-gray);font-size:.82rem;line-height:1.5;margin-top:8px;padding-right:20px}
+.creator-footer{display:flex;justify-content:center;padding:0 6px 20px}
+.creator-footer img{width:58%;max-width:225px;height:auto;display:block}
 
 /* ===== Checkout (Novo modelo Assinaturas na cor do site) ===== */
 :root{
@@ -214,7 +220,18 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .checkout-disclaimer{margin:10px 4px 0;text-align:center;font-size:11px;color:#9ca3af;line-height:1.35}
 .checkout-error-msg{margin:8px 0 0;text-align:center;font-size:12px;color:#dc2626;font-weight:600;display:none}
 /* Step 2: PIX QR & Copia e Cola */
+.checkout-pix-step-head{display:flex;align-items:center;justify-content:space-between;background:var(--chk-accent-soft);border:1px solid var(--chk-accent-border);border-radius:14px;padding:10px 14px;margin-bottom:14px}
+.checkout-pix-step-plan{font-size:13.5px;font-weight:700;color:var(--chk-ink)}
+.checkout-pix-step-val{font-size:15px;font-weight:800;color:var(--chk-accent);font-variant-numeric:tabular-nums}
+.checkout-qr{width:min(100%,200px);aspect-ratio:1;border:1.5px solid var(--chk-accent-border);border-radius:16px;margin:0 auto 14px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;box-shadow:0 4px 16px rgba(238,122,42,.08)}
+.checkout-qr svg,.checkout-qr img,.checkout-qr canvas{width:100%!important;height:auto!important;max-width:180px}
+.checkout-pix-row{display:flex;align-items:center;gap:8px;border:1.5px solid var(--chk-accent);background:#fff;border-radius:999px;padding:4px 4px 4px 14px;margin-bottom:12px;min-width:0}
+.checkout-pix-row input{flex:1;width:0;min-width:0;color:var(--chk-ink);border:0;background:transparent;font-size:13px;outline:none}
+.checkout-pix-copy{border-radius:999px;background:var(--chk-accent);color:#fff;padding:9px 15px;font-weight:700;flex-shrink:0;border:none;cursor:pointer;font-size:13px}
+.checkout-payment-status{margin:12px 0 0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--chk-muted);text-align:center;line-height:1.4}
+.checkout-status-dot{width:8px;height:8px;border-radius:50%;background:var(--chk-accent);animation:chk-pulse 1.4s infinite ease-in-out}
 @keyframes chk-pulse{0%,100%{opacity:.35;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+.checkout-back-btn{display:block;margin:12px auto 0;background:none;border:none;color:var(--chk-muted);font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline}
 .checkout-confirmed{text-align:center;padding:20px 4px}
 .checkout-confirmed svg{width:54px;height:54px;color:#10b981;margin:0 auto}
 .checkout-confirmed h2{font-size:20px;font-weight:800;margin:10px 0 6px;color:var(--chk-ink)}
@@ -239,19 +256,35 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .age-btn-enter:active{transform:translateY(1px)}
 .age-btn-exit{width:100%;height:44px;margin-top:10px;border-radius:999px;background:#f8fafc;border:1px solid #e5e7eb;color:#6b7280;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s ease,color .15s ease}
 .age-btn-exit:hover{background:#f1f5f9;color:#374151}
+/* Passo 3: Pós-pagamento (escolha de entrega) */
+.chk-delivery-head{text-align:center;margin-bottom:14px}
+.chk-delivery-badge{width:44px;height:44px;border-radius:50%;background:#ecfdf5;color:#10b981;display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px}
+.chk-delivery-badge svg{width:24px;height:24px}
+.chk-delivery-title{font-size:17px;font-weight:750;color:var(--chk-ink);margin:0 0 4px}
+.chk-delivery-sub{font-size:13px;color:var(--chk-muted);margin:0}
+.chk-delivery-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.chk-delivery-card{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border-radius:14px;background:#fff;border:1.5px solid #e2e8f0;cursor:pointer;text-align:left;transition:background .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent}
+.chk-delivery-card.active{background:var(--chk-accent-soft);border-color:var(--chk-accent)}
+.chk-delivery-card.active .checkout-radio{border-color:var(--chk-accent)}
+.chk-delivery-card.active .checkout-radio::after{opacity:1;transform:scale(1)}
+.chk-delivery-left{display:flex;align-items:center;gap:10px;min-width:0}
+.chk-delivery-name{font-size:14px;font-weight:700;color:var(--chk-ink)}
+.chk-delivery-desc{font-size:11.5px;color:var(--chk-muted);margin-top:1px}
+.chk-delivery-input-wrap{margin-bottom:12px}
+.chk-delivery-input{width:100%;height:44px;border-radius:12px;border:1.5px solid var(--chk-accent-border);background:#fff;padding:0 14px;font-size:14px;color:var(--chk-ink);outline:none;transition:border-color .15s ease}
+.chk-delivery-input:focus{border-color:var(--chk-accent)}
 @media (prefers-reduced-motion:reduce){
   .checkout-overlay,.checkout-sheet,.age-overlay,.age-card{transition:none;animation:none}
 }
-.checkout-cta:disabled{opacity:.55;cursor:not-allowed}
 </style>
 </head>
 <body>
 <!-- CONFIRMAÇÃO DE IDADE (+18) -->
 <div class="age-overlay" id="ageGateOverlay" role="dialog" aria-modal="true" aria-labelledby="ageGateTitle">
   <div class="age-card">
-    <div class="age-logo">helena<span>.</span></div>
+    <div class="age-logo">privacy<span>.</span></div>
     <div class="age-avatar-wrap">
-      <img class="age-avatar" src="images/perfil.svg" alt="Helena Santos">
+      <img class="age-avatar" src="images/perfil.webp?v=2" alt="Sarah Reis">
       <span class="age-pill-18">+18</span>
     </div>
     <h2 class="age-title" id="ageGateTitle">Conteúdo para maiores de 18 anos</h2>
@@ -263,26 +296,27 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 
 <div class="profile-site">
 
-<nav class="top-nav"><h1 class="logo">helena<span>.</span></h1></nav>
+<nav class="top-nav"><h1 class="logo">privacy<span>.</span></h1></nav>
 
 <main class="container">
 
 <section class="profile-card">
-  <div class="cover-image"><img src="images/banner.svg" alt="Capa"></div>
+  <div class="cover-image"><img src="images/banner.webp?v=2" alt="Capa"></div>
   <div class="profile-header">
     <div class="avatar-wrap">
-      <div class="avatar-container"><img alt="Foto de perfil" class="profile-photo" src="images/perfil.svg"></div>
+      <div class="avatar-container"><img alt="Foto de perfil" class="profile-photo" src="images/perfil.webp?v=2"></div>
+      <span class="online-dot" role="img" aria-label="Online agora"></span>
     </div>
     <div class="profile-stats">
-      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg> 0</span>
-      <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg> 0</span>
-      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> 0</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg> 327</span>
+      <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg> 197</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> 1339</span>
     </div>
   </div>
   <div class="profile-info">
-    <h2 class="display-name">Helena Santos</h2>
-    <p class="username">@helenasantos</p>
-    <p class="bio">[Escreva aqui a bio da Helena]</p>
+    <h2 class="display-name">Sarah Reis <svg class="badge" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Zm9.3 4.48h.01"></path><path d="m9 12 2 2 4-4"></path></svg></h2>
+    <p class="username">@sarahreis</p>
+    <p class="bio">Bem-vindo, amor, ao meu lado mais safado! Aqui é onde eu fico mais safada, sem vergonha e me exibo da melhor forma para você. <img class="bio-emoji" src="data:image/png;base64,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" alt="😈"></p>
   </div>
   <div class="subscription-box" id="planos">
     <p class="section-label">Assinaturas</p>
@@ -296,22 +330,22 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 </section>
 
 <div class="tabs-nav" role="tablist" aria-label="Conteúdo do perfil">
-  <button class="tab active" id="posts-tab" role="tab" aria-selected="true" aria-controls="posts-panel" type="button" onclick="trocarAba('posts')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M12 18h.01"></path></svg> 0 Postagens</button>
-  <button class="tab" id="media-tab" role="tab" aria-selected="false" aria-controls="media-panel" type="button" onclick="trocarAba('media')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg><span style="margin-left:4px">0 Mídias</span></button>
+  <button class="tab active" id="posts-tab" role="tab" aria-selected="true" aria-controls="posts-panel" type="button" onclick="trocarAba('posts')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M12 18h.01"></path></svg> 268 Postagens</button>
+  <button class="tab" id="media-tab" role="tab" aria-selected="false" aria-controls="media-panel" type="button" onclick="trocarAba('media')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg><span style="margin-left:4px">489 Mídias</span></button>
 </div>
 
 <div class="tab-panel" id="posts-panel" role="tabpanel">
   <article class="post">
     <div class="post-user-info">
-      <img class="post-avatar" src="images/perfil.svg" alt="">
+      <img class="post-avatar" src="images/perfil.webp?v=2" alt="">
       <div>
-        <p class="post-name">Helena Santos</p>
-        <p class="post-username">@helenasantos <span class="post-date">· [data]</span></p>
+        <p class="post-name">Sarah Reis <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
+        <p class="post-username">@sarahreis <span class="post-date">· 29 de nov.</span></p>
       </div>
       <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
     </div>
     <div class="feed-media-content">
-      <div class="unlock-bg" style="background-image:url('images/midia.svg')" aria-hidden="true"></div>
+      <div class="unlock-bg" style="background-image:url('images/post1.webp')" aria-hidden="true"></div>
       <div class="unlock-overlay" aria-hidden="true"></div>
       <div class="unlock-content">
         <span class="unlock-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>
@@ -319,16 +353,16 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
         <button class="unlock-btn" type="button" onclick="irParaPlanos()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>Assinar para desbloquear</button>
       </div>
     </div>
-    <p class="post-caption">[Legenda do post]</p>
+    <p class="post-caption">Eu no meu dia menos puta kkkk</p>
     <div class="post-actions">
       <div class="left-actions">
         <button class="action-btn" type="button" aria-label="Curtir" onclick="interagirPost(this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
-          <span class="action-count">0</span>
+          <span class="action-count">557</span>
         </button>
         <button class="action-btn" type="button" aria-label="Comentar" onclick="interagirPost(this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-          <span class="action-count">0</span>
+          <span class="action-count">23</span>
         </button>
       </div>
       <button class="action-btn bookmark" type="button" aria-label="Salvar" onclick="interagirPost(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></button>
@@ -336,15 +370,15 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
   </article>
   <article class="post">
     <div class="post-user-info">
-      <img class="post-avatar" src="images/perfil.svg" alt="">
+      <img class="post-avatar" src="images/perfil.webp?v=2" alt="">
       <div>
-        <p class="post-name">Helena Santos</p>
-        <p class="post-username">@helenasantos <span class="post-date">· [data]</span></p>
+        <p class="post-name">Sarah Reis <svg class="badge" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg></p>
+        <p class="post-username">@sarahreis <span class="post-date">· 29 de nov.</span></p>
       </div>
       <svg class="post-more" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="12" cy="19" r="1.6"></circle></svg>
     </div>
     <div class="feed-media-content">
-      <div class="unlock-bg" style="background-image:url('images/midia.svg')" aria-hidden="true"></div>
+      <div class="unlock-bg" style="background-image:url('images/post2.webp')" aria-hidden="true"></div>
       <div class="unlock-overlay" aria-hidden="true"></div>
       <div class="unlock-content">
         <span class="unlock-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>
@@ -353,16 +387,16 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
       </div>
       <div class="post-video-badge" role="img" aria-label="Vídeo de 42 segundos"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>0:42</div>
     </div>
-    <p class="post-caption">[Legenda do post]</p>
+    <p class="post-caption">eu adoro ser fudida nessa posição, que delicia prr</p>
     <div class="post-actions">
       <div class="left-actions">
         <button class="action-btn" type="button" aria-label="Curtir" onclick="interagirPost(this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
-          <span class="action-count">0</span>
+          <span class="action-count">788</span>
         </button>
         <button class="action-btn" type="button" aria-label="Comentar" onclick="interagirPost(this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-          <span class="action-count">0</span>
+          <span class="action-count">44</span>
         </button>
       </div>
       <button class="action-btn bookmark" type="button" aria-label="Salvar" onclick="interagirPost(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg></button>
@@ -387,11 +421,15 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 <!-- FAQ -->
 <section class="faq-section" aria-labelledby="faq-title">
   <h2 id="faq-title">Perguntas Frequentes</h2>
-  <details class="faq-item"><summary>É anônimo? E aparece na fatura?</summary><p>[Explicar como a cobrança aparece no extrato]</p></details>
-  <details class="faq-item"><summary>Quando e onde terei acesso após o pagamento?</summary><p>[Descrever a entrega quando ela estiver funcionando]</p></details>
-  <details class="faq-item"><summary>Posso cancelar quando quiser?</summary><p>[Definir a regra de renovação e cancelamento]</p></details>
-  <details class="faq-item"><summary>Qual é a garantia e posso pedir reembolso?</summary><p>[Definir a regra de reembolso e o contato]</p></details>
+  <details class="faq-item"><summary>É anônimo? E aparece na fatura?</summary><p>Nosso objetivo é manter 100% do seu anonimato. Com isso, em sua fatura não terá nenhum nome feminino ou de plataforma de conteúdos.</p></details>
+  <details class="faq-item"><summary>Quando e onde terei acesso após o pagamento?</summary><p>O acesso será liberado imediatamente após o pagamento, e você fica livre para escolher onde quer receber o acesso: por aqui mesmo pelo site, pelo seu WhatsApp ou por e-mail.</p></details>
+  <details class="faq-item"><summary>Posso cancelar quando quiser?</summary><p>Sim, todos os pagamentos são pontuais sem renovações automáticas inesperadas. Você renova apenas se quiser.</p></details>
+  <details class="faq-item"><summary>Qual é a garantia e posso pedir reembolso?</summary><p>Você tem total garantia e fica totalmente livre para pedir reembolso em até 7 dias caso não goste do que foi entregue.</p></details>
 </section>
+
+<footer class="creator-footer">
+  <img src="images/logo-privacy.png" alt="Criadora oficial Privacy verificada" width="520" height="70">
+</footer>
 
 </main>
 
@@ -409,13 +447,13 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
     <div class="checkout-content">
       <div class="checkout-identity">
         <div class="checkout-avatar-ring">
-          <img class="checkout-avatar" src="images/perfil.svg" alt="Helena Santos">
+          <img class="checkout-avatar" src="images/perfil.webp?v=2" alt="Sarah Reis">
         </div>
         <div class="checkout-identity-name">
-          <span>Helena Santos</span>
-         
+          <span>Sarah Reis</span>
+          <svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Zm9.3 4.48h.01"></path><path d="m9 12 2 2 4-4"></path></svg>
         </div>
-        <p class="checkout-username">@helenasantos</p>
+        <p class="checkout-username">@sarahreis</p>
       </div>
 
       <!-- Passo 1: Resumo igual ao modelo de referência com os 3 planos -->
@@ -466,7 +504,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
             </div>
             <div>
               <div class="checkout-pay-title">Pagamento via PIX</div>
-              <div class="checkout-pay-sub">Ainda não disponível</div>
+              <div class="checkout-pay-sub">Aprovação na hora, 24h</div>
             </div>
           </div>
         </div>
@@ -476,11 +514,86 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
           <span class="checkout-price" id="chkPreco">R$ 25,00</span>
         </div>
 
-        <button class="checkout-cta" id="chkFinalizarBtn" type="button" disabled>PAGAMENTO EM CONFIGURAÇÃO</button>
+        <button class="checkout-cta" id="chkFinalizarBtn" type="button" onclick="iniciarPagamentoPix()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span id="chkFinalizarTxt">FINALIZAR COMPRA</span>
+        </button>
 
-        <p class="checkout-disclaimer">Página em montagem: nenhum pagamento é gerado</p>
+        <p class="checkout-error-msg" id="chkErrorMsg"></p>
+        <p class="checkout-disclaimer">Pagamento único via PIX · Acesso liberado após aprovação</p>
       </div>
 
+      <!-- Passo 2: QR Code & Copia e Cola (WiinPay) -->
+      <div id="chkForm" style="display:none">
+        <div class="checkout-pix-step-head">
+          <span class="checkout-pix-step-plan" id="chkPixPlano">Plano Mensal</span>
+          <span class="checkout-pix-step-val" id="chkPixPreco">R$ 25,00</span>
+        </div>
+        <div class="checkout-qr" id="chkQr"></div>
+        <div class="checkout-pix-row">
+          <input id="chkPixCode" type="text" readonly="" value="Gerando seu Pix…">
+          <button class="checkout-pix-copy" type="button" onclick="copiarPix()">Copiar Pix</button>
+        </div>
+        <button class="checkout-cta" type="button" onclick="consultarAgora()">Já fiz o pagamento</button>
+        <p class="checkout-payment-status" id="chkStatus">
+          <span class="checkout-status-dot" aria-hidden="true"></span>
+          <span id="chkStatusText">Aguardando confirmação do pagamento</span>
+        </p>
+        <button class="checkout-back-btn" type="button" onclick="voltarResumo()">Voltar</button>
+      </div>
+
+      <!-- Passo 3: Pós-pagamento — Escolha de entrega -->
+      <div id="chkPago" style="display:none">
+        <div class="chk-delivery-head">
+          <span class="chk-delivery-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+          </span>
+          <h2 class="chk-delivery-title">Pagamento confirmado!</h2>
+          <p class="chk-delivery-sub">Escolha onde deseja receber os conteúdos:</p>
+        </div>
+
+        <div class="chk-delivery-list" role="radiogroup" aria-label="Forma de recebimento">
+          <button type="button" class="chk-delivery-card active" data-delivery="whatsapp" role="radio" aria-checked="true" onclick="selecionarEntrega('whatsapp')">
+            <span class="chk-delivery-left">
+              <span class="checkout-radio" aria-hidden="true"></span>
+              <span>
+                <span class="chk-delivery-name">WhatsApp</span>
+                <span class="chk-delivery-desc" style="display:block">Receber acesso pelo seu número</span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="chk-delivery-card" data-delivery="email" role="radio" aria-checked="false" onclick="selecionarEntrega('email')">
+            <span class="chk-delivery-left">
+              <span class="checkout-radio" aria-hidden="true"></span>
+              <span>
+                <span class="chk-delivery-name">E-mail</span>
+                <span class="chk-delivery-desc" style="display:block">Receber link de acesso por e-mail</span>
+              </span>
+            </span>
+          </button>
+
+          <button type="button" class="chk-delivery-card" data-delivery="site" role="radio" aria-checked="false" onclick="selecionarEntrega('site')">
+            <span class="chk-delivery-left">
+              <span class="checkout-radio" aria-hidden="true"></span>
+              <span>
+                <span class="chk-delivery-name">Dentro do próprio site</span>
+                <span class="chk-delivery-desc" style="display:block">Acessar diretamente por aqui</span>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div class="chk-delivery-input-wrap" id="chkWrapWhatsapp">
+          <input class="chk-delivery-input" id="chkInputWhatsapp" type="tel" inputmode="tel" placeholder="Digite seu WhatsApp com DDD (ex: 11 99999-9999)">
+        </div>
+        <div class="chk-delivery-input-wrap" id="chkWrapEmail" style="display:none">
+          <input class="chk-delivery-input" id="chkInputEmail" type="email" inputmode="email" placeholder="Digite seu melhor e-mail">
+        </div>
+
+        <p class="checkout-error-msg" id="chkDeliveryError"></p>
+        <button class="checkout-cta" id="chkDeliveryBtn" type="button" onclick="avancarPosPagamento()">Continuar</button>
+      </div>
     </div>
   </div>
 </div>
@@ -488,7 +601,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 <div class="action-toast" id="actionToast" role="status" aria-live="polite">Para interagir, assine</div>
 
 <script>
-/* ===== planos ===== */
+/* ===== planos (preço validado no servidor: pix.php) ===== */
 var PLANOS = {
   mensal:     { label: 'Plano Mensal',             preco: 25.00 },
   trimestral: { label: 'VIP + Chamada de Vídeo',   preco: 45.00 },
@@ -496,6 +609,7 @@ var PLANOS = {
   vip:        { label: 'Super Combo VIP',          preco: 59.90 },
   vipblack:   { label: 'Super Combo VIP (Black)',  preco: 39.90 }
 };
+var txAtual = '', checkIv = null;
 
 /* pulso dos planos especiais: só após o primeiro scroll e depois do pulso do mensal */
 (function(){
@@ -589,7 +703,26 @@ function trocarAba(aba){
 /* grade de mídias (18 blocos, como no original) */
 (function(){
   var dur=['0:42','1:15','2:04','0:38','1:55','3:10','0:52','1:30','1:45'];
-  var imgs=['images/midia.svg'];
+  var imgs=[
+    'images/media1.webp',
+    'images/media2.webp',
+    'images/media3.webp',
+    'images/media4.webp',
+    'images/media5.webp',
+    'images/media6.webp',
+    'images/media7.webp',
+    'images/media8.webp',
+    'images/media9.webp',
+    'images/media10.webp',
+    'images/media11.webp',
+    'images/media12.webp',
+    'images/media13.webp',
+    'images/media14.webp',
+    'images/media15.webp',
+    'images/media16.webp',
+    'images/media17.webp',
+    'images/media18.webp'
+  ];
   var lockSvg='<span class="media-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>';
   var grid=document.getElementById('media-grid'), html='';
   for(var i=0;i<18;i++){
@@ -658,23 +791,219 @@ function selecionarPlanoCheckout(plano){
     card.setAttribute('aria-checked', ativo ? 'true' : 'false');
   });
   document.getElementById('chkPreco').textContent = brl(p.preco);
+  document.getElementById('chkPixPlano').textContent = p.label;
+  document.getElementById('chkPixPreco').textContent = brl(p.preco);
 }
 
-// Pagamento desligado de propósito: só ligar quando o acesso for liberado
-// automaticamente após o Pix, em uma única cobrança pelo preço mostrado.
+var etapaPagamento = 'plano';
+var entregaEscolhida = 'whatsapp';
+
+function selecionarEntrega(tipo){
+  entregaEscolhida = tipo;
+  document.querySelectorAll('.chk-delivery-card[data-delivery]').forEach(function(card){
+    var ativo = card.getAttribute('data-delivery') === tipo;
+    card.classList.toggle('active', ativo);
+    card.setAttribute('aria-checked', ativo ? 'true' : 'false');
+  });
+  document.getElementById('chkWrapWhatsapp').style.display = tipo === 'whatsapp' ? '' : 'none';
+  document.getElementById('chkWrapEmail').style.display = tipo === 'email' ? '' : 'none';
+  var errEl = document.getElementById('chkDeliveryError');
+  if(errEl){ errEl.style.display = 'none'; errEl.textContent = ''; }
+}
+
+async function avancarPosPagamento(){
+  var errEl = document.getElementById('chkDeliveryError');
+  errEl.style.display = 'none'; errEl.textContent = '';
+  var contato = '';
+  if(entregaEscolhida === 'whatsapp'){
+    contato = (document.getElementById('chkInputWhatsapp').value || '').trim();
+    if(contato.replace(/\D/g, '').length < 10){
+      errEl.textContent = 'Informe um número de WhatsApp válido com DDD.';
+      errEl.style.display = 'block';
+      return;
+    }
+  } else if(entregaEscolhida === 'email'){
+    contato = (document.getElementById('chkInputEmail').value || '').trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contato)){
+      errEl.textContent = 'Informe um endereço de e-mail válido.';
+      errEl.style.display = 'block';
+      return;
+    }
+  }
+
+  var btn = document.getElementById('chkDeliveryBtn');
+  btn.disabled = true;
+  btn.textContent = 'GERANDO PIX...';
+  etapaPagamento = 'extra12';
+  txAtual = 'ext_' + Date.now();
+  var code = '', errMsg = '';
+  try{
+    var r = await fetch('/api/pix', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: 12.00,
+        plano: 'extra12',
+        description: 'Sarah Reis — Etapa Final (' + entregaEscolhida + ')',
+        external_id: txAtual
+      })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.ok && (d.pix_copia_cola || d.qr_code)){
+      code = d.pix_copia_cola || d.qr_code;
+      txAtual = d.transaction_id || d.paymentId || txAtual;
+    } else {
+      errMsg = d.error || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    }
+  } catch(e){
+    errMsg = 'Erro de conexão ao gerar o Pix. Tente novamente.';
+  }
+  btn.disabled = false;
+  btn.textContent = 'Continuar';
+  if(!code){
+    errEl.textContent = errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  document.getElementById('chkPixPlano').textContent = 'Liberação de Acesso';
+  document.getElementById('chkPixPreco').textContent = brl(12.00);
+  document.getElementById('chkPago').style.display = 'none';
+  document.getElementById('chkForm').style.display = '';
+  document.getElementById('chkPixCode').value = code;
+  document.getElementById('chkStatusText').textContent = 'Aguardando confirmação do pagamento';
+  renderizarQRCode('chkQr', code);
+  iniciarPollingStatus(5000);
+}
+
 function abrirCheckout(plano){
-  if(!PLANOS[plano]) return;
+  var p=PLANOS[plano]; if(!p) return;
+  if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  etapaPagamento = 'plano';
   selecionarPlanoCheckout(plano);
+  selecionarEntrega('whatsapp');
+  var idEl=document.querySelector('.checkout-identity');
+  if(idEl) idEl.style.display='';
+  document.getElementById('chkStepSummary').style.display='';
+  document.getElementById('chkForm').style.display='none';
+  document.getElementById('chkPago').style.display='none';
+  var errEl=document.getElementById('chkErrorMsg');
+  errEl.style.display='none'; errEl.textContent='';
+  var btn=document.getElementById('chkFinalizarBtn');
+  btn.disabled=false;
+  document.getElementById('chkFinalizarTxt').textContent='FINALIZAR COMPRA';
   travarScrollFundo(true);
   document.getElementById('checkoutOverlay').classList.add('show');
 }
 function fecharCheckout(){
   document.getElementById('checkoutOverlay').classList.remove('show');
   travarScrollFundo(false);
+  if(checkIv){ clearInterval(checkIv); checkIv=null; }
+}
+function voltarResumo(){
+  if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  document.getElementById('chkForm').style.display='none';
+  if(etapaPagamento === 'extra12'){
+    document.getElementById('chkPago').style.display='';
+    return;
+  }
+  var idEl=document.querySelector('.checkout-identity');
+  if(idEl) idEl.style.display='';
+  document.getElementById('chkStepSummary').style.display='';
 }
 document.addEventListener('keydown', function(e){
   if(e.key==='Escape' && document.getElementById('checkoutOverlay').classList.contains('show')) fecharCheckout();
 });
+function copiarPix(){
+  var inp=document.getElementById('chkPixCode');
+  if(!inp.value || inp.value==='Gerando seu Pix…') return;
+  var ok=function(){ var b=inp.nextElementSibling; b.textContent='Copiado!'; setTimeout(function(){ b.textContent='Copiar Pix'; },2000); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(inp.value).then(ok).catch(function(){ inp.select(); try{document.execCommand('copy');ok();}catch(e){} }); }
+  else { inp.select(); try{document.execCommand('copy');ok();}catch(e){} }
+}
+async function iniciarPagamentoPix(){
+  var p=PLANOS[planoAtual]; if(!p) return;
+  etapaPagamento = 'plano';
+  var btn=document.getElementById('chkFinalizarBtn');
+  var btnTxt=document.getElementById('chkFinalizarTxt');
+  var errEl=document.getElementById('chkErrorMsg');
+  errEl.style.display='none'; errEl.textContent='';
+  btn.disabled=true;
+  btnTxt.textContent='GERANDO PIX...';
+  txAtual='sub_'+Date.now();
+  var code='', errMsg='';
+  try{
+    var r=await fetch('/api/pix',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        amount:p.preco,
+        plano:planoAtual,
+        description:'Sarah Reis — '+p.label,
+        external_id:txAtual
+      })
+    });
+    var d=await r.json().catch(function(){ return {}; });
+    if(r.ok && (d.pix_copia_cola || d.qr_code)){
+      code=d.pix_copia_cola || d.qr_code;
+      txAtual=d.transaction_id || d.paymentId || txAtual;
+    }else{
+      errMsg=d.error || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    }
+  }catch(e){
+    errMsg='Erro de conexão ao gerar o Pix. Tente novamente.';
+  }
+  btn.disabled=false;
+  btnTxt.textContent='FINALIZAR COMPRA';
+  if(!code){
+    errEl.textContent=errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
+    errEl.style.display='block';
+    return;
+  }
+  var idEl=document.querySelector('.checkout-identity');
+  if(idEl) idEl.style.display='none';
+  document.getElementById('chkStepSummary').style.display='none';
+  document.getElementById('chkForm').style.display='';
+  document.getElementById('chkPixPlano').textContent=p.label;
+  document.getElementById('chkPixPreco').textContent=brl(p.preco);
+  document.getElementById('chkPixCode').value=code;
+  document.getElementById('chkStatusText').textContent='Aguardando confirmação do pagamento';
+  renderizarQRCode('chkQr',code);
+  iniciarPollingStatus(5000);
+}
+function iniciarPollingStatus(intervalo){
+  if(checkIv) clearInterval(checkIv);
+  checkIv=setInterval(verificarStatusPix, intervalo || 5000);
+}
+async function verificarStatusPix(){
+  try{
+    var r=await fetch('/api/check-pix?id='+encodeURIComponent(txAtual));
+    if(r.ok){
+      var d=await r.json();
+      if(d.status==='paid'){
+        if(checkIv){ clearInterval(checkIv); checkIv=null; }
+        if(etapaPagamento === 'extra12'){
+          window.location.href = 'https://www.souprivacy.com';
+          return true;
+        }
+        document.getElementById('chkForm').style.display='none';
+        document.getElementById('chkPago').style.display='';
+        return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
+async function consultarAgora(){
+  var st=document.getElementById('chkStatusText');
+  if(st) st.textContent='Verificando pagamento...';
+  var pago=await verificarStatusPix();
+  if(!pago && st){
+    st.textContent='Pagamento ainda não identificado. Aguarde alguns segundos…';
+    iniciarPollingStatus(3000);
+  }
+}
+
 /* ===== confirmação de idade (+18) ===== */
 (function initAgeGate(){
   var gate = document.getElementById('ageGateOverlay');
@@ -710,5 +1039,7 @@ function sairSite18(){
   });
 })();
 </script>
+<script src="js/qrcode.min.js"></script>
+<script src="js/funnel-core.js"></script>
 
 </div></body></html>
