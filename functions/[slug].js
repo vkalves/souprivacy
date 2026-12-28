@@ -8,6 +8,7 @@ const RESERVED_SLUGS = new Set([
   'helenasantos',
   'katiasoares',
   'luaraantunes',
+  'sofiamorais',
   'luannyrossi',
   'gianna',
   'api',
