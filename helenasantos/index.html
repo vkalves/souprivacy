@@ -4,7 +4,7 @@
 <base href="/helenasantos/">
 <title>Helena Santos | Privacy</title>
 <link rel="icon" href="images/faviconV2.png" type="image/png">
-<link rel="preload" href="images/banner.webp?v=9" as="image" type="image/webp">
+<link rel="preload" href="images/banner.webp?v=10" as="image" type="image/webp">
 <link rel="preload" href="images/perfil.webp?v=3" as="image" type="image/webp">
 <script src="js/nx.js" defer=""></script>
 <style>
@@ -46,8 +46,8 @@ button{font-family:inherit}
 
 /* perfil */
 .profile-card{background:var(--white);border-radius:15px;border:1px solid var(--border);overflow:hidden;margin-bottom:15px}
-.cover-image{width:100%;overflow:hidden;background:#e6e6e6;position:relative;display:flex;justify-content:center;padding:8px 0}
-.cover-image img{width:min(100%,320px);height:auto;display:block;border-radius:8px}
+.cover-image{height:100px;width:100%;overflow:hidden;background:#e6e6e6;position:relative}
+.cover-image img{width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block}
 .profile-header{display:flex;justify-content:space-between;align-items:flex-end;padding:0 15px;margin-top:-45px}
 .avatar-wrap{position:relative;width:90px;height:90px;flex:0 0 auto;z-index:2}
 .avatar-container{width:100%;height:100%;border-radius:50%;border:4px solid #fff;overflow:hidden;background:#fff;box-shadow:0 2px 5px var(--avatar-shadow);position:relative;z-index:2}
@@ -301,7 +301,7 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 <main class="container">
 
 <section class="profile-card">
-  <div class="cover-image"><img src="images/banner.webp?v=9" alt="Capa"></div>
+  <div class="cover-image"><img src="images/banner.webp?v=10" alt="Capa"></div>
   <div class="profile-header">
     <div class="avatar-wrap">
       <div class="avatar-container"><img alt="Foto de perfil" class="profile-photo" src="images/perfil.webp?v=3"></div>
