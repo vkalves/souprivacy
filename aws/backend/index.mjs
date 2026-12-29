@@ -40,17 +40,6 @@ async function syncpayToken(clientId, clientSecret) {
   syncTokenCache.set(k, { secret: clientSecret, token: d.access_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000 });
   return d.access_token;
 }
-
-function validCpf() {
-  const d = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
-  if (d.every((x) => x === d[0])) d[8] = (d[8] + 1) % 10;
-  for (let n = 9; n < 11; n++) {
-    let sum = 0;
-    for (let i = 0; i < n; i++) sum += d[i] * (n + 1 - i);
-    d.push(((sum * 10) % 11) % 10);
-  }
-  return d.join('');
-}
 const DEFAULT_WIINPAY_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
 const FOLDER_WIINPAY_KEYS = {
   katiasoares: '6827a3b285dcc8a24129d999a5c8264c249bc7730177345aa67fad026e148e31'
@@ -315,9 +304,8 @@ export async function handler(event) {
                 ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
                 client: {
                   name: String(body.name || 'Assinante Privacy').slice(0, 100),
-                  cpf: cpfDigits.length === 11 ? cpfDigits : validCpf(),
                   email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
-                  phone: '11999999999'
+                  ...(cpfDigits.length === 11 ? { document: cpfDigits } : {})
                 }
               })
             });
@@ -400,7 +388,7 @@ export async function handler(event) {
     if (path === '/api/webhook' && method === 'POST') {
       const paymentId = String(body.paymentId || body.payment_id || body.id || body.data?.paymentId || body.data?.id || '').trim();
       const rawStatus = String(body.status || body.data?.status || body.event || '').toLowerCase();
-      const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid'].includes(rawStatus) || body.paid === true;
+      const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid', 'paid_out'].includes(rawStatus) || body.paid === true;
 
       if (paymentId) {
         const q = await ddb.send(new QueryCommand({
@@ -417,7 +405,7 @@ export async function handler(event) {
         let confirmed = isPaid;
         if (gen?.gateway_provider === 'syncpay') {
           confirmed = false;
-          if (!alreadyPaid) {
+          if (!alreadyPaid && isPaid) {
             try {
               const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId: gen.userId, provider: 'syncpay' } }));
               if (g.Item?.api_key && g.Item?.api_secret) {
