@@ -1139,11 +1139,11 @@ function sairSite18(){
       }
       var mainBtn = document.querySelector('.plan-btn[onclick*="' + key + '"]');
       if(mainBtn){
-        if(pCfg.enabled === false) mainBtn.style.display = 'none';
+        mainBtn.style.display = pCfg.enabled === false ? 'none' : '';
         var txt = mainBtn.querySelector('.plan-name-text');
         if(txt && pCfg.label) txt.textContent = pCfg.label;
-        var pr = mainBtn.querySelector('span:last-child');
-        if(pr && pCfg.price !== undefined) pr.textContent = window.brl(Number(pCfg.price));
+        var pr = mainBtn.lastElementChild;
+        if(pr && pr !== txt && pCfg.price !== undefined) pr.textContent = window.brl(Number(pCfg.price));
       }
       var chkBtn = document.querySelector('.checkout-option-card[data-plan="' + key + '"]');
       if(chkBtn){
