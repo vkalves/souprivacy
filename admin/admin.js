@@ -2,29 +2,149 @@
   'use strict';
 
   let awsCfg = null; // { provider: 'aws', apiBase, region, cognitoClientId, cognitoUserPoolId }
+  let isDemoMode = false;
   let idToken = localStorage.getItem('sp_aws_id_token') || '';
   let profile = null;
   let mySites = [];
   let myEvents = [];
+  let myGatewayKey = '';
   let currentSiteId = null;
   let editorPosts = [];
   let editorMedia = [];
   let metricsTimer = null;
+  let autoRefreshEnabled = true;
   let pendingVerifyEmail = '';
+  let hasUnsavedChanges = false;
+  let activeView = 'dashboard';
+  let phonePreviewMode = 'posts'; // 'posts' | 'media' | 'postpay'
+
+  // Filter states
+  let dashSiteStatusFilter = 'all';
+  let metricsTypeFilter = 'all';
+  let adminUsersCache = [];
+  let adminMetricsCache = {};
+  let adminStatusFilter = 'all';
 
   const $ = (id) => document.getElementById(id);
 
-  function toast(msg) {
+  // ---------- Helpers ----------
+  function toast(msg, type = 'info') {
     const el = $('adminToast');
     if (!el) return;
+    el.className = 'toast' + (type && type !== 'info' ? ` ${type}` : '');
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    toast._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
   function brl(v) {
     return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function pct(part, total) {
+    if (!total || total <= 0) return '0%';
+    return `${((part / total) * 100).toFixed(1)}%`;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function stripEmojis(str) {
+    return String(str || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function sanitizeSlug(raw) {
+    return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function csvCell(val) {
+    const str = String(val ?? '').replace(/"/g, '""');
+    return `"${str}"`;
+  }
+
+  // ---------- Theme ----------
+  function initTheme() {
+    const saved = localStorage.getItem('sp_admin_theme') || 'light';
+    applyTheme(saved);
+    const toggle = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      localStorage.setItem('sp_admin_theme', next);
+    };
+    $('btnThemeToggle')?.addEventListener('click', toggle);
+    $('btnMobileTheme')?.addEventListener('click', toggle);
+  }
+
+  function applyTheme(theme) {
+    if (theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    $('themeIconSun')?.classList.toggle('hidden', theme !== 'dark');
+    $('themeIconMoon')?.classList.toggle('hidden', theme === 'dark');
+  }
+
+  // ---------- Modal ----------
+  function openModal({ title, bodyHtml, actions = [] }) {
+    $('modalTitle').textContent = title || 'Confirmação';
+    $('modalBody').innerHTML = bodyHtml || '';
+    const foot = $('modalFoot');
+    foot.innerHTML = '';
+    actions.forEach((act) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = act.className || 'btn btn-secondary btn-sm';
+      btn.textContent = act.label;
+      btn.addEventListener('click', () => {
+        if (act.onClick) act.onClick();
+        if (act.close !== false) closeModal();
+      });
+      foot.appendChild(btn);
+    });
+    $('adminModal').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    $('adminModal')?.classList.add('hidden');
+  }
+
+  function setupModalEvents() {
+    $('modalCloseBtn')?.addEventListener('click', closeModal);
+    $('adminModal')?.addEventListener('click', (e) => {
+      if (e.target === $('adminModal')) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('adminModal').classList.contains('hidden')) {
+        closeModal();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && activeView === 'builder') {
+        e.preventDefault();
+        saveSite();
+      }
+    });
   }
 
   function defaultSiteConfig() {
@@ -77,7 +197,8 @@
         subtitle: 'Escolha onde deseja receber os conteúdos:',
         buttonText: 'Continuar',
         redirectUrl: 'https://www.souprivacy.com',
-        enableExtraStep: true
+        enableExtraStep: true,
+        extraAmount: 12.00
       }
     };
   }
@@ -151,19 +272,20 @@
     if (!el) return;
     if (!msg) {
       el.classList.add('hidden');
+      el.classList.remove('error', 'success');
       return;
     }
     el.textContent = msg;
-    el.classList.remove('hidden');
-    el.style.background = isError ? '#fef2f2' : '#ecfdf5';
-    el.style.color = isError ? '#b91c1c' : '#047857';
-    el.style.border = isError ? '1px solid #fecaca' : '1px solid #a7f3d0';
+    el.classList.remove('hidden', 'error', 'success');
+    el.classList.add(isError ? 'error' : 'success');
   }
 
   function setAuthMode(mode) {
     authMode = mode;
     $('tabLoginMode').classList.toggle('active', mode === 'login');
     $('tabSignupMode').classList.toggle('active', mode === 'signup');
+    $('tabLoginMode').setAttribute('aria-selected', String(mode === 'login'));
+    $('tabSignupMode').setAttribute('aria-selected', String(mode === 'signup'));
     $('authNameWrap').classList.toggle('hidden', mode !== 'signup');
     $('btnAuthSubmit').textContent = mode === 'signup' ? 'Criar conta e enviar código' : 'Entrar';
     $('authVerifyWrap').classList.add('hidden');
@@ -173,6 +295,9 @@
 
   // ---------- Inicialização ----------
   async function init() {
+    initTheme();
+    setupModalEvents();
+
     $('tabLoginMode').addEventListener('click', () => setAuthMode('login'));
     $('tabSignupMode').addEventListener('click', () => setAuthMode('signup'));
     $('authForm').addEventListener('submit', handleAuthSubmit);
@@ -184,11 +309,20 @@
       $('authResetWrap').classList.add('hidden');
       setAuthMode('login');
     });
+    $('btnToggleAuthPass')?.addEventListener('click', () => {
+      const inp = $('authPassword');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
     $('btnLogout').addEventListener('click', logout);
     $('btnPendingLogout').addEventListener('click', logout);
     $('btnMobileLogout').addEventListener('click', logout);
-    if ($('btnDemoMode')) {
-      $('btnDemoMode').addEventListener('click', bootDemoMode);
+    $('btnExitDemo')?.addEventListener('click', logout);
+    $('btnDemoMode')?.addEventListener('click', bootDemoMode);
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') === '1') {
+      bootDemoMode();
+      return;
     }
 
     try {
@@ -222,6 +356,7 @@
     const fullName = $('authName').value.trim();
     const btn = $('btnAuthSubmit');
     btn.disabled = true;
+    btn.textContent = authMode === 'signup' ? 'Criando conta...' : 'Entrando...';
 
     try {
       if (authMode === 'signup') {
@@ -381,7 +516,12 @@
     localStorage.removeItem('sp_aws_id_token');
     idToken = '';
     profile = null;
-    if (metricsTimer) { clearInterval(metricsTimer); metricsTimer = null; }
+    isDemoMode = false;
+    $('demoBanner')?.classList.add('hidden');
+    if (metricsTimer) {
+      clearInterval(metricsTimer);
+      metricsTimer = null;
+    }
     showAuthScreen();
   }
 
@@ -391,7 +531,16 @@
     $('appShell').classList.add('hidden');
   }
 
+  function updateGreeting() {
+    const firstName = String(profile?.full_name || 'Criador').split(' ')[0];
+    const hour = new Date().getHours();
+    const saudacao = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+    $('dashGreeting').textContent = `${saudacao}, ${firstName}`;
+  }
+
   async function loadProfileAndBoot() {
+    isDemoMode = false;
+    $('demoBanner')?.classList.add('hidden');
     const res = await apiFetch('/api/my/profile');
     if (res.status === 401) {
       logout();
@@ -417,116 +566,208 @@
       return;
     }
 
+    bootAppShell();
+    await Promise.all([loadSites(), loadGateway(), loadMetrics()]);
+    if (profile.role === 'admin') await loadAdminPanel();
+
+    startMetricsPolling();
+  }
+
+  function bootAppShell() {
     $('authScreen').classList.add('hidden');
     $('pendingScreen').classList.add('hidden');
     $('appShell').classList.remove('hidden');
 
     $('userName').textContent = profile.full_name || 'Usuário';
     $('userEmail').textContent = profile.email || '';
-    $('navAdminBtn').classList.toggle('hidden', profile.role !== 'admin');
+    const isAdmin = profile.role === 'admin';
+    $('userRoleChip')?.classList.toggle('hidden', !isAdmin);
+    $('navAdminBtn').classList.toggle('hidden', !isAdmin);
+    $('navAdminSectionLabel')?.classList.toggle('hidden', !isAdmin);
 
+    updateGreeting();
     setupNavigation();
+    setupDashboardEvents();
     setupBuilderEvents();
     setupGatewayEvents();
     setupMetricsEvents();
+    setupAdminEvents();
+  }
 
-    await Promise.all([loadSites(), loadGateway(), loadMetrics()]);
-    if (profile.role === 'admin') await loadAdminPanel();
-
+  function startMetricsPolling() {
     if (metricsTimer) clearInterval(metricsTimer);
-    metricsTimer = setInterval(loadMetrics, 10000);
+    metricsTimer = setInterval(() => {
+      if (autoRefreshEnabled && !isDemoMode) loadMetrics();
+    }, 10000);
   }
 
   // ---------- Modo Demonstração ----------
   function bootDemoMode() {
+    isDemoMode = true;
     profile = {
       id: 'demo-admin',
       userId: 'demo-admin',
       email: 'valdickalves19@gmail.com',
-      full_name: 'Admin (Demo)',
+      full_name: 'Valdick Alves',
       role: 'admin',
       status: 'approved'
     };
-    mySites = [{
-      id: 'demo-site-1',
-      user_id: 'demo-admin',
-      slug: 'gabizinha',
-      is_published: true,
-      config: defaultSiteConfig()
-    }];
-    myEvents = [
-      { id: 1, siteId: 'demo-site-1', event_type: 'pageview', created_at: new Date().toISOString() },
-      { id: 2, siteId: 'demo-site-1', event_type: 'click', plan_key: 'mensal', created_at: new Date().toISOString() },
-      { id: 3, siteId: 'demo-site-1', event_type: 'pix_generated', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() },
-      { id: 4, siteId: 'demo-site-1', event_type: 'pix_paid', plan_key: 'mensal', amount: 25, created_at: new Date().toISOString() }
+
+    const cfg1 = defaultSiteConfig();
+    const cfg2 = defaultSiteConfig();
+    cfg2.displayName = 'Sofia Morais';
+    cfg2.handle = '@sofiamorais';
+    cfg2.bio = 'Conteúdo exclusivo todos os dias 🔥 Vem conferir meu lado mais ousado!';
+    cfg2.plans.mensal.price = 29.90;
+    cfg2.plans.trimestral.price = 59.90;
+    cfg2.plans.semestral.price = 99.90;
+
+    mySites = [
+      {
+        id: 'demo-site-1',
+        user_id: 'demo-admin',
+        slug: 'gabizinha',
+        is_published: true,
+        config: cfg1,
+        created_at: new Date(Date.now() - 86400000 * 6).toISOString()
+      },
+      {
+        id: 'demo-site-2',
+        user_id: 'demo-admin',
+        slug: 'sofiamorais',
+        is_published: true,
+        config: cfg2,
+        created_at: new Date(Date.now() - 86400000 * 3).toISOString()
+      },
+      {
+        id: 'demo-site-3',
+        user_id: 'demo-admin',
+        slug: 'rascunho-vip',
+        is_published: false,
+        config: Object.assign(defaultSiteConfig(), { displayName: 'Novo Modelo VIP', handle: '@modelovip' }),
+        created_at: new Date(Date.now() - 86400000).toISOString()
+      }
     ];
 
-    $('authScreen').classList.add('hidden');
-    $('pendingScreen').classList.add('hidden');
-    $('appShell').classList.remove('hidden');
-    $('userName').textContent = profile.full_name;
-    $('userEmail').textContent = profile.email;
-    $('navAdminBtn').classList.remove('hidden');
+    // Generate realistic 7-day demo events
+    const now = Date.now();
+    const dayMs = 86400000;
+    myEvents = [];
+    const planPrices = { mensal: 25, trimestral: 45, semestral: 80 };
+    const planKeys = ['mensal', 'trimestral', 'semestral'];
+    for (let d = 6; d >= 0; d--) {
+      const baseTime = now - d * dayMs;
+      const viewsCount = 12 + (6 - d) * 3;
+      const clicksCount = 5 + Math.floor((6 - d) * 1.5);
+      const genCount = 3 + Math.floor((6 - d) * 0.9);
+      const paidCount = Math.max(1, Math.floor(genCount * 0.55));
+      for (let i = 0; i < viewsCount; i++) {
+        myEvents.push({
+          siteId: i % 3 === 0 ? 'demo-site-2' : 'demo-site-1',
+          event_type: 'pageview',
+          created_at: new Date(baseTime - i * 180000).toISOString()
+        });
+      }
+      for (let i = 0; i < clicksCount; i++) {
+        const pk = planKeys[i % planKeys.length];
+        myEvents.push({
+          siteId: i % 3 === 0 ? 'demo-site-2' : 'demo-site-1',
+          event_type: 'click',
+          plan_key: pk,
+          created_at: new Date(baseTime - i * 240000).toISOString()
+        });
+      }
+      for (let i = 0; i < genCount; i++) {
+        const pk = planKeys[i % planKeys.length];
+        const sid = i % 3 === 0 ? 'demo-site-2' : 'demo-site-1';
+        const amt = sid === 'demo-site-2' ? planPrices[pk] + 4.9 : planPrices[pk];
+        myEvents.push({
+          siteId: sid,
+          event_type: 'pix_generated',
+          plan_key: pk,
+          amount: amt,
+          created_at: new Date(baseTime - i * 300000).toISOString()
+        });
+      }
+      for (let i = 0; i < paidCount; i++) {
+        const pk = planKeys[i % planKeys.length];
+        const sid = i % 3 === 0 ? 'demo-site-2' : 'demo-site-1';
+        const amt = sid === 'demo-site-2' ? planPrices[pk] + 4.9 : planPrices[pk];
+        myEvents.push({
+          siteId: sid,
+          event_type: 'pix_paid',
+          plan_key: pk,
+          amount: amt,
+          created_at: new Date(baseTime - i * 350000).toISOString()
+        });
+      }
+    }
+    myEvents.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-    setupNavigation();
-    setupBuilderEvents();
-    setupGatewayEvents();
-    setupMetricsEvents();
+    myGatewayKey = 'wp_demo_live_9f8a7c6b5e4d3c2b1a';
+
+    adminUsersCache = [
+      { id: 'demo-admin', full_name: 'Valdick Alves', email: 'valdickalves19@gmail.com', role: 'admin', status: 'approved', created_at: new Date(now - dayMs * 30).toISOString() },
+      { id: 'demo-u2', full_name: 'Camila Ferreira', email: 'camila.vip@gmail.com', role: 'user', status: 'approved', created_at: new Date(now - dayMs * 12).toISOString() },
+      { id: 'demo-u3', full_name: 'Lucas Mendes', email: 'lucas.mendes@outlook.com', role: 'user', status: 'pending', created_at: new Date(now - dayMs * 1).toISOString() },
+      { id: 'demo-u4', full_name: 'Mariana Rocha', email: 'mari.rocha@hotmail.com', role: 'user', status: 'pending', created_at: new Date(now - 3600000 * 4).toISOString() },
+      { id: 'demo-u5', full_name: 'Conta Teste Bloqueada', email: 'spam@teste.com', role: 'user', status: 'rejected', created_at: new Date(now - dayMs * 8).toISOString() }
+    ];
+    adminMetricsCache = {
+      'demo-admin': { sites: 3, pageviews: 147, clicks: 63, pix_generated: 38, pix_paid: 21, revenue: 942.50 },
+      'demo-u2': { sites: 2, pageviews: 210, clicks: 89, pix_generated: 44, pix_paid: 26, revenue: 1185.00 },
+      'demo-u3': { sites: 0, pageviews: 0, clicks: 0, pix_generated: 0, pix_paid: 0, revenue: 0 },
+      'demo-u4': { sites: 0, pageviews: 0, clicks: 0, pix_generated: 0, pix_paid: 0, revenue: 0 },
+      'demo-u5': { sites: 0, pageviews: 0, clicks: 0, pix_generated: 0, pix_paid: 0, revenue: 0 }
+    };
+
+    $('demoBanner')?.classList.remove('hidden');
+    bootAppShell();
+
+    $('gwApiKey').value = myGatewayKey;
+    $('gwWebhookUrl').value = `${window.location.origin}/api/webhook`;
+    updateGatewayUIState();
 
     renderDashboardSites();
     populateSiteSelectors();
     loadSiteIntoEditor(mySites[0]);
     renderMetrics();
-    $('gwWebhookUrl').value = `${window.location.origin}/api/webhook`;
+    renderAdminPanel();
 
-    $('admTotalUsers').textContent = '3';
-    $('admPendingUsers').textContent = '1';
-    $('admApprovedUsers').textContent = '2';
-    $('pendingCountBadge').textContent = '1';
-    $('pendingCountBadge').classList.remove('hidden');
-    $('adminUsersBody').innerHTML = `
-      <tr>
-        <td><strong>Valdick Alves</strong></td>
-        <td>valdickalves19@gmail.com</td>
-        <td><span class="status-pill approved" style="margin:0;padding:3px 9px;font-size:11.5px">Aprovado</span></td>
-        <td>1</td><td>18</td><td>6</td><td>3</td><td><strong>R$ 95,00</strong></td>
-        <td>-</td>
-      </tr>
-      <tr>
-        <td><strong>Usuário Exemplo</strong></td>
-        <td>exemplo@outlook.com</td>
-        <td><span class="status-pill pending" style="margin:0;padding:3px 9px;font-size:11.5px">Pendente</span></td>
-        <td>0</td><td>0</td><td>0</td><td>0</td><td><strong>R$ 0,00</strong></td>
-        <td style="display:flex;gap:6px">
-          <button class="btn btn-success btn-sm" type="button" onclick="alert('Conecte a AWS para aprovar usuários reais.')">Aprovar</button>
-          <button class="btn btn-danger btn-sm" type="button" onclick="alert('Conecte a AWS para recusar usuários reais.')">Recusar</button>
-        </td>
-      </tr>`;
-    toast('Modo Demonstração ativo (conecte a AWS para salvar dados reais).');
+    toast('Modo Demonstração ativo — explore todos os recursos livremente!', 'info');
   }
 
   // ---------- Navegação ----------
   function setupNavigation() {
-    if (setupNavigation._done) return;
+    if (setupNavigation._done) {
+      rebuildMobileNav();
+      return;
+    }
     setupNavigation._done = true;
 
+    document.querySelectorAll('#sidebarNav .nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+    rebuildMobileNav();
+  }
+
+  function rebuildMobileNav() {
     const sidebarBtns = Array.from(document.querySelectorAll('#sidebarNav .nav-btn'));
     const mobileNav = $('mobileNav');
+    if (!mobileNav) return;
     mobileNav.innerHTML = '';
     sidebarBtns.forEach((btn) => {
       if (btn.classList.contains('hidden')) return;
       const clone = btn.cloneNode(true);
       clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
       clone.addEventListener('click', () => switchView(btn.dataset.view));
       mobileNav.appendChild(clone);
-    });
-
-    sidebarBtns.forEach((btn) => {
-      btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
   }
 
   function switchView(view) {
+    activeView = view;
     ['dashboard', 'builder', 'gateway', 'metrics', 'admin'].forEach((v) => {
       const sec = $('view-' + v);
       if (sec) sec.classList.toggle('hidden', v !== view);
@@ -534,6 +775,7 @@
     document.querySelectorAll('.nav-btn[data-view]').forEach((b) => {
       b.classList.toggle('active', b.dataset.view === view);
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   window.irParaNovoSite = function () {
@@ -541,11 +783,101 @@
     startNewSite();
   };
 
+  // ---------- Dashboard Events & Visuals ----------
+  function setupDashboardEvents() {
+    if (setupDashboardEvents._done) return;
+    setupDashboardEvents._done = true;
+
+    $('btnDashToMetrics')?.addEventListener('click', () => switchView('metrics'));
+    $('btnGoGatewayAlert')?.addEventListener('click', () => switchView('gateway'));
+    $('dashSiteSearch')?.addEventListener('input', renderDashboardSites);
+    document.querySelectorAll('#dashSiteStatusFilter .filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#dashSiteStatusFilter .filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        dashSiteStatusFilter = btn.dataset.status;
+        renderDashboardSites();
+      });
+    });
+  }
+
+  function renderDashboardCharts(events) {
+    // 1. 7-day PIX bar chart
+    const chartEl = $('dashActivityChart');
+    if (chartEl) {
+      const days = [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today.getTime() - i * 86400000);
+        const key = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        days.push({ key, label, gen: 0, paid: 0, rev: 0 });
+      }
+      const byDay = Object.fromEntries(days.map((d) => [d.key, d]));
+      events.forEach((e) => {
+        const k = String(e.created_at || '').slice(0, 10);
+        if (!byDay[k]) return;
+        if (e.event_type === 'pix_generated') byDay[k].gen += 1;
+        else if (e.event_type === 'pix_paid') {
+          byDay[k].paid += 1;
+          byDay[k].rev += Number(e.amount || 0);
+        }
+      });
+      const maxVal = Math.max(1, ...days.map((d) => Math.max(d.gen, d.paid)));
+      chartEl.innerHTML = days.map((d) => {
+        const hGen = Math.max(3, Math.round((d.gen / maxVal) * 100));
+        const hPaid = Math.max(3, Math.round((d.paid / maxVal) * 100));
+        const tip = `${d.label}: ${d.gen} PIX gerados · ${d.paid} pagos (${brl(d.rev)})`;
+        return `
+          <div class="chart-col" title="${escapeHtml(tip)}">
+            <div class="chart-bar-pair">
+              <div class="chart-bar gen" style="height:${d.gen ? hGen : 3}%"></div>
+              <div class="chart-bar paid" style="height:${d.paid ? hPaid : 3}%"></div>
+            </div>
+            <div class="chart-label">${d.label}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // 2. Conversion Funnel
+    const funnelEl = $('dashFunnel');
+    if (funnelEl) {
+      let views = 0, clicks = 0, gen = 0, paid = 0;
+      events.forEach((e) => {
+        if (e.event_type === 'pageview') views++;
+        else if (e.event_type === 'click') clicks++;
+        else if (e.event_type === 'pix_generated') gen++;
+        else if (e.event_type === 'pix_paid') paid++;
+      });
+      const base = Math.max(1, views, clicks, gen, paid);
+      const steps = [
+        { name: 'Visualizações', val: views, cls: 'views', rate: '100%' },
+        { name: 'Cliques nos planos', val: clicks, cls: 'clicks', rate: views ? pct(clicks, views) : '—' },
+        { name: 'PIX Gerados', val: gen, cls: 'gen', rate: clicks ? pct(gen, clicks) : '—' },
+        { name: 'PIX Confirmados', val: paid, cls: 'paid', rate: gen ? pct(paid, gen) : '—' }
+      ];
+      funnelEl.innerHTML = steps.map((s) => {
+        const w = Math.max(s.val > 0 ? 5 : 2, Math.round((s.val / base) * 100));
+        return `
+          <div class="funnel-row">
+            <div class="funnel-row-head">
+              <span class="funnel-step-name">${s.name}</span>
+              <span class="funnel-step-nums"><strong>${s.val}</strong> · ${s.rate}</span>
+            </div>
+            <div class="funnel-track">
+              <div class="funnel-fill ${s.cls}" style="width:${w}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+  }
+
   // ---------- Sites ----------
   async function loadSites() {
     const res = await apiFetch('/api/my/sites');
     if (!res.ok) {
-      toast('Erro ao carregar sites');
+      toast('Erro ao carregar sites', 'error');
       return;
     }
     mySites = res.data?.sites || [];
@@ -560,33 +892,86 @@
     }
   }
 
+  function getSiteStatsMap() {
+    const map = {};
+    myEvents.forEach((e) => {
+      const sid = e.siteId || e.site_id;
+      if (!sid) return;
+      if (!map[sid]) map[sid] = { views: 0, clicks: 0, gen: 0, paid: 0, rev: 0 };
+      if (e.event_type === 'pageview') map[sid].views++;
+      else if (e.event_type === 'click') map[sid].clicks++;
+      else if (e.event_type === 'pix_generated') map[sid].gen++;
+      else if (e.event_type === 'pix_paid') {
+        map[sid].paid++;
+        map[sid].rev += Number(e.amount || 0);
+      }
+    });
+    return map;
+  }
+
   function renderDashboardSites() {
-    $('dashSitesCount').textContent = `${mySites.length} site${mySites.length === 1 ? '' : 's'}`;
+    const query = ($('dashSiteSearch')?.value || '').trim().toLowerCase();
+    const filtered = mySites.filter((s) => {
+      if (dashSiteStatusFilter === 'published' && s.is_published === false) return false;
+      if (dashSiteStatusFilter === 'draft' && s.is_published !== false) return false;
+      if (query) {
+        const hay = `${s.slug} ${s.config?.displayName || ''} ${s.config?.handle || ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    $('dashSitesCount').textContent = `${filtered.length} de ${mySites.length} site${mySites.length === 1 ? '' : 's'}`;
     const body = $('dashSitesBody');
-    if (mySites.length === 0) {
-      body.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:20px">Nenhum site criado ainda. Clique em "+ Criar novo site" para começar.</td></tr>';
+    if (filtered.length === 0) {
+      body.innerHTML = `<tr><td colspan="6"><div class="empty-state">
+        <div class="empty-state-title">${mySites.length === 0 ? 'Nenhum site criado ainda' : 'Nenhum site encontrado'}</div>
+        <div>${mySites.length === 0 ? 'Clique em "Criar novo site" para publicar seu primeiro modelo.' : 'Tente ajustar o filtro ou termo de busca.'}</div>
+      </div></td></tr>`;
       return;
     }
-    body.innerHTML = mySites.map((s) => {
+
+    const statsMap = getSiteStatsMap();
+    body.innerHTML = filtered.map((s) => {
       const url = `${window.location.origin}/${s.slug}`;
       const name = s.config?.displayName || s.slug;
-      const pill = s.is_published
-        ? '<span class="status-pill approved" style="margin:0;padding:3px 9px;font-size:11.5px">Publicado</span>'
-        : '<span class="status-pill pending" style="margin:0;padding:3px 9px;font-size:11.5px">Rascunho</span>';
+      const handle = s.config?.handle || `@${s.slug}`;
+      const avatar = s.config?.avatarUrl || '/exclusiivip/images/perfil.webp';
+      const st = statsMap[s.id] || { paid: 0, rev: 0 };
+      const isPub = s.is_published !== false;
+      const pill = isPub
+        ? '<span class="status-pill approved">Publicado</span>'
+        : '<span class="status-pill pending">Rascunho</span>';
       return `<tr>
-        <td><strong>${escapeHtml(name)}</strong></td>
-        <td><a href="${url}" target="_blank" style="color:var(--accent-strong);font-weight:600">souprivacy.com/${escapeHtml(s.slug)}</a></td>
+        <td>
+          <div class="site-cell">
+            <img class="site-cell-avatar" src="${escapeHtml(avatar)}" alt="">
+            <div>
+              <div class="site-cell-name">${escapeHtml(name)}</div>
+              <div class="site-cell-handle">${escapeHtml(handle)}</div>
+            </div>
+          </div>
+        </td>
+        <td><a href="${escapeHtml(url)}" target="_blank" rel="noopener" style="color:var(--accent-strong);font-weight:600">souprivacy.com/${escapeHtml(s.slug)}</a></td>
         <td>${pill}</td>
-        <td style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-secondary btn-sm" type="button" onclick="window.__copyLink('${url}')">Copiar link</button>
-          <button class="btn btn-secondary btn-sm" type="button" onclick="window.__editSite('${s.id}')">Editar</button>
+        <td><strong>${st.paid}</strong></td>
+        <td><strong>${brl(st.rev)}</strong></td>
+        <td>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__copyLink('${escapeHtml(url)}')">Copiar</button>
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__editSite('${escapeHtml(s.id)}')">Editar</button>
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__duplicateFromDash('${escapeHtml(s.id)}')">Duplicar</button>
+            <button class="btn btn-ghost btn-xs" type="button" onclick="window.__toggleSitePublish('${escapeHtml(s.id)}')" title="${isPub ? 'Mover para rascunho' : 'Publicar site'}">${isPub ? 'Ocultar' : 'Publicar'}</button>
+          </div>
         </td>
       </tr>`;
     }).join('');
   }
 
   window.__copyLink = function (url) {
-    navigator.clipboard?.writeText(url).then(() => toast('Link copiado!')).catch(() => toast(url));
+    navigator.clipboard?.writeText(url)
+      .then(() => toast('Link copiado para a área de transferência!', 'success'))
+      .catch(() => toast(url, 'info'));
   };
 
   window.__editSite = function (id) {
@@ -596,35 +981,95 @@
     switchView('builder');
   };
 
+  window.__duplicateFromDash = function (id) {
+    const s = mySites.find((x) => x.id === id);
+    if (!s) return;
+    loadSiteIntoEditor(s);
+    switchView('builder');
+    duplicateCurrentSite();
+  };
+
+  window.__toggleSitePublish = async function (id) {
+    const s = mySites.find((x) => x.id === id);
+    if (!s) return;
+    const nextState = s.is_published === false;
+    if (isDemoMode) {
+      s.is_published = nextState;
+      renderDashboardSites();
+      toast(nextState ? 'Site publicado (demo)!' : 'Site movido para rascunho (demo).', 'success');
+      return;
+    }
+    const res = await apiFetch('/api/my/sites', {
+      method: 'POST',
+      body: {
+        id: s.id,
+        slug: s.slug,
+        config: s.config,
+        is_published: nextState,
+        created_at: s.created_at
+      }
+    });
+    if (res.ok) {
+      toast(nextState ? 'Site publicado!' : 'Site movido para rascunho.', 'success');
+      await loadSites();
+    } else {
+      toast('Erro ao atualizar status: ' + (res.data?.error || ''), 'error');
+    }
+  };
+
   function populateSiteSelectors() {
     const sel = $('siteSelector');
     const mSel = $('metricsSiteFilter');
+    const prevMetricVal = mSel.value || 'all';
     sel.innerHTML = mySites.length
-      ? mySites.map((s) => `<option value="${s.id}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('')
+      ? mySites.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('')
       : '<option value="">Novo site</option>';
     if (currentSiteId) sel.value = currentSiteId;
 
     mSel.innerHTML = '<option value="all">Todos os sites</option>' +
-      mySites.map((s) => `<option value="${s.id}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('');
+      mySites.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('');
+    mSel.value = prevMetricVal;
+  }
+
+  function setDirty(flag) {
+    hasUnsavedChanges = Boolean(flag);
+    $('unsavedBadge')?.classList.toggle('hidden', !hasUnsavedChanges);
   }
 
   function startNewSite() {
     currentSiteId = null;
     loadConfigIntoForm('', true, defaultSiteConfig());
     $('siteSelector').value = '';
+    setDirty(false);
   }
 
   function loadSiteIntoEditor(site) {
     currentSiteId = site.id;
     $('siteSelector').value = site.id;
     loadConfigIntoForm(site.slug, site.is_published, site.config || defaultSiteConfig());
+    setDirty(false);
+  }
+
+  function duplicateCurrentSite() {
+    currentSiteId = null;
+    $('siteSelector').value = '';
+    const curSlug = $('edSlug').value.trim();
+    $('edSlug').value = curSlug ? `${curSlug}-2` : '';
+    $('btnOpenLiveSite')?.classList.add('hidden');
+    setDirty(true);
+    updateLivePreview();
+    toast('Modelo duplicado! Escolha o novo link e clique em Salvar e Publicar.', 'info');
   }
 
   function loadConfigIntoForm(slug, isPublished, cfg) {
     const def = defaultSiteConfig();
     const c = Object.assign({}, def, cfg);
     c.stats = Object.assign({}, def.stats, cfg.stats || {});
-    c.plans = Object.assign({}, def.plans, cfg.plans || {});
+    c.plans = {
+      mensal: Object.assign({}, def.plans.mensal, cfg.plans?.mensal || {}),
+      trimestral: Object.assign({}, def.plans.trimestral, cfg.plans?.trimestral || {}),
+      semestral: Object.assign({}, def.plans.semestral, cfg.plans?.semestral || {})
+    };
     c.postPayment = Object.assign({}, def.postPayment, cfg.postPayment || {});
 
     $('edSlug').value = slug || c.slug || '';
@@ -644,15 +1089,24 @@
     $('edSecTitle1').value = c.sectionTitle1 || 'Assinaturas';
     $('edSecTitle2').value = c.sectionTitle2 || 'Assinaturas Especiais';
     $('edKeepPlanEmojis').checked = c.keepPlanEmojis !== false;
-    $('edPlanMensalLabel').value = c.plans.mensal?.label || 'Plano Mensal';
-    $('edPlanMensalPrice').value = c.plans.mensal?.price ?? 25;
-    $('edPlanTrimestralLabel').value = c.plans.trimestral?.label || 'VIP + Chamada de Vídeo';
-    $('edPlanTrimestralPrice').value = c.plans.trimestral?.price ?? 45;
-    $('edPlanSemestralLabel').value = c.plans.semestral?.label || 'Meu WhatsApp Pessoal';
-    $('edPlanSemestralPrice').value = c.plans.semestral?.price ?? 80;
+
+    $('edPlanMensalEnabled').checked = c.plans.mensal.enabled !== false;
+    $('edPlanMensalLabel').value = c.plans.mensal.label || 'Plano Mensal';
+    $('edPlanMensalPrice').value = c.plans.mensal.price ?? 25;
+
+    $('edPlanTrimestralEnabled').checked = c.plans.trimestral.enabled !== false;
+    $('edPlanTrimestralLabel').value = c.plans.trimestral.label || 'VIP + Chamada de Vídeo';
+    $('edPlanTrimestralPrice').value = c.plans.trimestral.price ?? 45;
+
+    $('edPlanSemestralEnabled').checked = c.plans.semestral.enabled !== false;
+    $('edPlanSemestralLabel').value = c.plans.semestral.label || 'Meu WhatsApp Pessoal';
+    $('edPlanSemestralPrice').value = c.plans.semestral.price ?? 80;
+    syncPlanCardsUI();
 
     $('edTotalPosts').value = c.totalPosts ?? 268;
-    editorPosts = Array.isArray(c.posts) && c.posts.length ? JSON.parse(JSON.stringify(c.posts)) : JSON.parse(JSON.stringify(def.posts));
+    editorPosts = Array.isArray(c.posts) && c.posts.length
+      ? JSON.parse(JSON.stringify(c.posts))
+      : JSON.parse(JSON.stringify(def.posts));
     renderPostsEditor();
 
     $('edTotalMedia').value = c.totalMedia ?? 489;
@@ -668,6 +1122,8 @@
     $('edPpBtn').value = c.postPayment.buttonText || 'Continuar';
     $('edPpRedirect').value = c.postPayment.redirectUrl || 'https://www.souprivacy.com';
     $('edPpExtraStep').checked = c.postPayment.enableExtraStep !== false;
+    $('edPpExtraAmount').value = c.postPayment.extraAmount ?? 12.00;
+    $('edPpExtraAmountWrap').classList.toggle('hidden', !$('edPpExtraStep').checked);
 
     const openBtn = $('btnOpenLiveSite');
     if (openBtn) {
@@ -681,16 +1137,56 @@
     updateLivePreview();
   }
 
-  function stripEmojis(str) {
-    return String(str || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+  function syncPlanCardsUI() {
+    [
+      { key: 'Mensal', card: 'planCardMensal', cb: 'edPlanMensalEnabled', badge: 'planMensalBadge', price: 'edPlanMensalPrice', hint: 'edPlanMensalHint' },
+      { key: 'Trimestral', card: 'planCardTrimestral', cb: 'edPlanTrimestralEnabled', badge: 'planTrimestralBadge', price: 'edPlanTrimestralPrice', hint: 'edPlanTrimestralHint' },
+      { key: 'Semestral', card: 'planCardSemestral', cb: 'edPlanSemestralEnabled', badge: 'planSemestralBadge', price: 'edPlanSemestralPrice', hint: 'edPlanSemestralHint' }
+    ].forEach((p) => {
+      const enabled = $(p.cb).checked;
+      $(p.card).classList.toggle('disabled-item', !enabled);
+      const b = $(p.badge);
+      b.className = `status-pill ${enabled ? 'approved' : 'neutral'}`;
+      b.textContent = enabled ? 'Ativo' : 'Oculto';
+
+      const val = Number($(p.price).value || 0);
+      const invalid = enabled && (!Number.isFinite(val) || val < 3);
+      $(p.price).classList.toggle('invalid', invalid);
+      $(p.hint).textContent = invalid ? 'Valor mínimo: R$ 3,00' : `Preview: ${brl(val)}`;
+      $(p.hint).style.color = invalid ? 'var(--red)' : '';
+    });
+  }
+
+  function updateTabCounts() {
+    if ($('tabPostsCount')) $('tabPostsCount').textContent = String(editorPosts.length);
+    if ($('tabMediaCount')) {
+      $('tabMediaCount').textContent = $('edUseDefaultMedia').checked ? 'Padrão' : String(editorMedia.length);
+    }
   }
 
   function updateLivePreview() {
     if (!$('livePhonePreview')) return;
     syncPostsFromDOM();
+    syncMediaFromDOM();
+    syncPlanCardsUI();
+    updateTabCounts();
 
-    const slug = ($('edSlug').value || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+    const rawSlug = $('edSlug').value || '';
+    const slug = sanitizeSlug(rawSlug);
     $('prevSlugHint').textContent = slug ? `souprivacy.com/${slug}` : 'souprivacy.com/...';
+    if ($('edSlugPreviewHint')) {
+      if (rawSlug && rawSlug !== slug) {
+        $('edSlugPreviewHint').textContent = `Será salvo como: souprivacy.com/${slug || '...'}`;
+      } else {
+        $('edSlugPreviewHint').textContent = slug
+          ? `URL pública: https://souprivacy.com/${slug}`
+          : 'Use apenas letras minúsculas, números e hífen.';
+      }
+    }
+
+    if ($('edBioCount')) {
+      $('edBioCount').textContent = `${($('edBio').value || '').length} caracteres`;
+    }
 
     const avatar = $('edAvatarUrl').value.trim() || '/exclusiivip/images/perfil.webp';
     const banner = $('edBannerUrl').value.trim() || '/exclusiivip/images/banner.webp';
@@ -702,6 +1198,7 @@
     const bioRaw = $('edBio').value || '';
     const bio = keepBio ? bioRaw : stripEmojis(bioRaw);
 
+    $('pmStatusText').textContent = $('edPublished').value === 'false' ? 'Rascunho' : 'Online';
     $('pmCover').src = banner;
     $('pmAvatar').src = avatar;
     $('pmName').textContent = name;
@@ -716,6 +1213,15 @@
     $('pmSec2').textContent = $('edSecTitle2').value.trim() || 'Assinaturas Especiais';
 
     const keepPE = $('edKeepPlanEmojis').checked;
+    const p1On = $('edPlanMensalEnabled').checked;
+    const p2On = $('edPlanTrimestralEnabled').checked;
+    const p3On = $('edPlanSemestralEnabled').checked;
+    $('pmPlan1').classList.toggle('hidden', !p1On);
+    $('pmSec1').classList.toggle('hidden', !p1On);
+    $('pmPlan2').classList.toggle('hidden', !p2On);
+    $('pmPlan3').classList.toggle('hidden', !p3On);
+    $('pmSec2').classList.toggle('hidden', !p2On && !p3On);
+
     $('pmP1Name').textContent = (keepPE ? '🔞 ' : '') + ($('edPlanMensalLabel').value.trim() || 'Plano Mensal');
     $('pmP1Price').textContent = brl($('edPlanMensalPrice').value || 25);
     $('pmP2Name').textContent = (keepPE ? '📞 ' : '') + ($('edPlanTrimestralLabel').value.trim() || 'VIP + Chamada de Vídeo');
@@ -726,9 +1232,10 @@
     $('pmTabPosts').textContent = `${$('edTotalPosts').value || 0} Postagens`;
     $('pmTabMedia').textContent = `${$('edTotalMedia').value || 0} Mídias`;
 
-    $('pmPostsWrap').innerHTML = editorPosts.slice(0, 3).map((p) => {
+    $('pmPostsWrap').innerHTML = editorPosts.slice(0, 4).map((p) => {
       const cap = keepBio ? (p.caption || '') : stripEmojis(p.caption || '');
       const blurCls = p.blurMedia !== false ? 'blurred' : '';
+      const vidBadge = p.isVideo ? `<span class="pm-vid-badge">▶ ${escapeHtml(p.videoDuration || '0:42')}</span>` : '';
       return `<div class="pm-post">
         <div class="pm-post-head">
           <img class="pm-post-av" src="${escapeHtml(avatar)}" alt="">
@@ -740,29 +1247,93 @@
         <div class="pm-post-media">
           <img class="${blurCls}" src="${escapeHtml(p.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
           <div class="pm-post-lock">🔒 Assinar para desbloquear</div>
+          ${vidBadge}
         </div>
         <div style="font-size:11px;color:#374151;line-height:1.35">${escapeHtml(cap)}</div>
         <div style="font-size:10px;color:#8f8f8f;margin-top:5px">♡ ${Number(p.likesCount || 0)}  ·  💬 ${Number(p.commentsCount || 0)}</div>
       </div>`;
     }).join('');
+
+    // Media preview grid
+    const useDefault = $('edUseDefaultMedia').checked;
+    const previewMediaItems = useDefault
+      ? Array.from({ length: 9 }, (_, i) => ({
+          mediaUrl: '/exclusiivip/images/post-blur.jpg',
+          blurMedia: true,
+          isVideo: i % 3 === 1,
+          videoDuration: '0:45'
+        }))
+      : editorMedia;
+
+    $('pmMediaWrap').innerHTML = previewMediaItems.length
+      ? `<div class="pm-media-grid">${previewMediaItems.slice(0, 12).map((m) => `
+          <div class="pm-media-tile">
+            <img class="${m.blurMedia !== false ? 'blurred' : ''}" src="${escapeHtml(m.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
+            <div class="pm-post-lock" style="font-size:12px">🔒</div>
+            ${m.isVideo ? `<span class="pm-vid-badge" style="font-size:8.5px">▶ ${escapeHtml(m.videoDuration || '0:45')}</span>` : ''}
+          </div>`).join('')}</div>`
+      : '<div style="padding:20px;text-align:center;font-size:11px;color:#737373">Nenhuma mídia personalizada adicionada ainda.</div>';
+
+    // Post-payment preview
+    const isCustomPP = $('edCustomPostPay').checked;
+    $('pmPpTitle').textContent = isCustomPP ? ($('edPpTitle').value.trim() || 'Pagamento confirmado!') : 'Pagamento confirmado!';
+    $('pmPpSub').textContent = isCustomPP ? ($('edPpSub').value.trim() || 'Escolha onde deseja receber os conteúdos:') : 'Escolha onde deseja receber os conteúdos:';
+    $('pmPpBtn').textContent = isCustomPP ? ($('edPpBtn').value.trim() || 'Continuar') : 'Continuar';
+    const extraOn = !isCustomPP || $('edPpExtraStep').checked;
+    const extraVal = isCustomPP ? Number($('edPpExtraAmount').value || 12) : 12;
+    $('pmPpExtraHint').textContent = extraOn
+      ? `Etapa adicional ativa: ${brl(extraVal)}`
+      : `Redireciona direto para: ${$('edPpRedirect').value.trim() || 'https://www.souprivacy.com'}`;
+
+    applyPhonePreviewMode();
   }
 
+  function applyPhonePreviewMode() {
+    document.querySelectorAll('#phoneModePills .phone-mode-pill').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pmode === phonePreviewMode);
+    });
+    const isPP = phonePreviewMode === 'postpay';
+    $('pmProfileView').classList.toggle('hidden', isPP);
+    $('pmPostPayView').classList.toggle('hidden', !isPP);
+    if (!isPP) {
+      const showMedia = phonePreviewMode === 'media';
+      $('pmTabPosts').classList.toggle('active', !showMedia);
+      $('pmTabMedia').classList.toggle('active', showMedia);
+      $('pmPostsWrap').classList.toggle('hidden', showMedia);
+      $('pmMediaWrap').classList.toggle('hidden', !showMedia);
+    }
+  }
+
+  // ---------- Posts Editor ----------
   function renderPostsEditor() {
     const wrap = $('postsEditorList');
+    if (editorPosts.length === 0) {
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-state-title">Nenhuma postagem</div><div>Clique em "+ Adicionar Postagem" para criar a primeira.</div></div>';
+      updateTabCounts();
+      return;
+    }
     wrap.innerHTML = editorPosts.map((p, idx) => `
       <div class="item-card" data-post-idx="${idx}">
         <div class="item-card-head">
           <span class="item-card-title">Postagem #${idx + 1}</span>
-          <button class="btn btn-danger btn-sm" type="button" onclick="window.__removePost(${idx})">Remover</button>
+          <div class="item-card-actions">
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__movePost(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Mover para cima">↑</button>
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__movePost(${idx}, 1)" ${idx === editorPosts.length - 1 ? 'disabled' : ''} title="Mover para baixo">↓</button>
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__duplicatePost(${idx})">Duplicar</button>
+            <button class="btn btn-danger btn-xs" type="button" onclick="window.__removePost(${idx})">Remover</button>
+          </div>
         </div>
         <div class="form-grid">
           <div class="form-group full">
             <label class="form-label">Mídia da postagem (URL ou Upload S3)</label>
             <div class="upload-box">
               <img class="upload-preview ${p.blurMedia !== false ? 'blurred' : ''}" src="${escapeHtml(p.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
-              <div style="flex:1;min-width:0">
-                <input class="form-input" data-pf="mediaUrl" value="${escapeHtml(p.mediaUrl || '')}" placeholder="URL da imagem" style="margin-bottom:6px">
-                <input type="file" accept="image/*" onchange="window.__uploadPostMedia(this, ${idx})" style="font-size:12px">
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:7px">
+                <input class="form-input" data-pf="mediaUrl" value="${escapeHtml(p.mediaUrl || '')}" placeholder="URL da imagem">
+                <label class="file-upload-label">
+                  Enviar imagem (S3)
+                  <input type="file" accept="image/*" onchange="window.__uploadPostMedia(this, ${idx})">
+                </label>
               </div>
             </div>
           </div>
@@ -784,19 +1355,23 @@
           </div>
           <div class="form-group">
             <label class="form-label">Duração (se vídeo)</label>
-            <input class="form-input" data-pf="videoDuration" value="${escapeHtml(p.videoDuration || '0:42')}">
+            <input class="form-input" data-pf="videoDuration" value="${escapeHtml(p.videoDuration || '0:42')}" ${!p.isVideo ? 'disabled style="opacity:.6"' : ''}>
           </div>
           <div class="form-group">
             <label class="form-label">Data de publicação</label>
             <input class="form-input" data-pf="dateLabel" value="${escapeHtml(p.dateLabel || '29 de nov.')}">
           </div>
           <div class="form-group">
-            <label class="form-label">Curtidas</label>
-            <input class="form-input" type="number" min="0" data-pf="likesCount" value="${Number(p.likesCount || 0)}">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Comentários</label>
-            <input class="form-input" type="number" min="0" data-pf="commentsCount" value="${Number(p.commentsCount || 0)}">
+            <div class="form-grid" style="gap:10px">
+              <div class="form-group">
+                <label class="form-label">Curtidas</label>
+                <input class="form-input" type="number" min="0" data-pf="likesCount" value="${Number(p.likesCount || 0)}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Comentários</label>
+                <input class="form-input" type="number" min="0" data-pf="commentsCount" value="${Number(p.commentsCount || 0)}">
+              </div>
+            </div>
           </div>
           <div class="form-group full">
             <label class="form-label">Legenda da postagem</label>
@@ -805,6 +1380,7 @@
         </div>
       </div>
     `).join('');
+    updateTabCounts();
   }
 
   function syncPostsFromDOM() {
@@ -822,32 +1398,64 @@
     });
   }
 
+  window.__movePost = function (idx, delta) {
+    syncPostsFromDOM();
+    const target = idx + delta;
+    if (target < 0 || target >= editorPosts.length) return;
+    const [item] = editorPosts.splice(idx, 1);
+    editorPosts.splice(target, 0, item);
+    renderPostsEditor();
+    setDirty(true);
+    updateLivePreview();
+  };
+
+  window.__duplicatePost = function (idx) {
+    syncPostsFromDOM();
+    const clone = JSON.parse(JSON.stringify(editorPosts[idx]));
+    editorPosts.splice(idx + 1, 0, clone);
+    renderPostsEditor();
+    setDirty(true);
+    updateLivePreview();
+    toast('Postagem duplicada!', 'success');
+  };
+
   window.__removePost = function (idx) {
     syncPostsFromDOM();
     editorPosts.splice(idx, 1);
     renderPostsEditor();
+    setDirty(true);
+    updateLivePreview();
   };
 
+  // ---------- Media Editor ----------
   function renderMediaEditor() {
     const wrap = $('mediaEditorList');
     if (editorMedia.length === 0) {
-      wrap.innerHTML = '<p style="color:var(--muted);font-size:13px">Nenhuma mídia personalizada adicionada. Clique em "+ Adicionar Mídia".</p>';
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-state-title">Nenhuma mídia personalizada</div><div>Clique em "+ Adicionar Mídia" ou envie várias imagens de uma vez.</div></div>';
+      updateTabCounts();
       return;
     }
     wrap.innerHTML = editorMedia.map((m, idx) => `
       <div class="item-card" data-media-idx="${idx}">
         <div class="item-card-head">
           <span class="item-card-title">Mídia #${idx + 1}</span>
-          <button class="btn btn-danger btn-sm" type="button" onclick="window.__removeMedia(${idx})">Remover</button>
+          <div class="item-card-actions">
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__moveMedia(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__moveMedia(${idx}, 1)" ${idx === editorMedia.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="btn btn-danger btn-xs" type="button" onclick="window.__removeMedia(${idx})">Remover</button>
+          </div>
         </div>
         <div class="form-grid">
           <div class="form-group full">
             <label class="form-label">Imagem (URL ou Upload S3)</label>
             <div class="upload-box">
-              <img class="upload-preview" src="${escapeHtml(m.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
-              <div style="flex:1;min-width:0">
-                <input class="form-input" data-mf="mediaUrl" value="${escapeHtml(m.mediaUrl || '')}" placeholder="URL da mídia" style="margin-bottom:6px">
-                <input type="file" accept="image/*" onchange="window.__uploadGridMedia(this, ${idx})" style="font-size:12px">
+              <img class="upload-preview ${m.blurMedia !== false ? 'blurred' : ''}" src="${escapeHtml(m.mediaUrl || '/exclusiivip/images/post-blur.jpg')}" alt="">
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:7px">
+                <input class="form-input" data-mf="mediaUrl" value="${escapeHtml(m.mediaUrl || '')}" placeholder="URL da mídia">
+                <label class="file-upload-label">
+                  Enviar imagem (S3)
+                  <input type="file" accept="image/*" onchange="window.__uploadGridMedia(this, ${idx})">
+                </label>
               </div>
             </div>
           </div>
@@ -860,7 +1468,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Duração (se vídeo)</label>
-            <input class="form-input" data-mf="videoDuration" value="${escapeHtml(m.videoDuration || '0:45')}">
+            <input class="form-input" data-mf="videoDuration" value="${escapeHtml(m.videoDuration || '0:45')}" ${!m.isVideo ? 'disabled style="opacity:.6"' : ''}>
           </div>
           <div class="form-group full">
             <div class="toggle-row">
@@ -871,6 +1479,7 @@
         </div>
       </div>
     `).join('');
+    updateTabCounts();
   }
 
   function syncMediaFromDOM() {
@@ -884,21 +1493,37 @@
     });
   }
 
+  window.__moveMedia = function (idx, delta) {
+    syncMediaFromDOM();
+    const target = idx + delta;
+    if (target < 0 || target >= editorMedia.length) return;
+    const [item] = editorMedia.splice(idx, 1);
+    editorMedia.splice(target, 0, item);
+    renderMediaEditor();
+    setDirty(true);
+    updateLivePreview();
+  };
+
   window.__removeMedia = function (idx) {
     syncMediaFromDOM();
     editorMedia.splice(idx, 1);
     renderMediaEditor();
+    setDirty(true);
+    updateLivePreview();
   };
 
   async function uploadImageFile(file) {
-    if (!file || !awsCfg) return null;
+    if (!file) return null;
+    if (isDemoMode || !awsCfg) {
+      return URL.createObjectURL(file);
+    }
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
     const res = await apiFetch('/api/my/upload-url', {
       method: 'POST',
       body: { ext, contentType: file.type || 'image/jpeg' }
     });
     if (!res.ok || !res.data?.uploadUrl) {
-      toast('Erro ao gerar URL S3: ' + (res.data?.error || ''));
+      toast('Erro ao gerar URL S3: ' + (res.data?.error || ''), 'error');
       return null;
     }
     const put = await fetch(res.data.uploadUrl, {
@@ -907,7 +1532,7 @@
       body: file
     });
     if (!put.ok) {
-      toast('Falha ao enviar arquivo para o S3.');
+      toast('Falha ao enviar arquivo para o S3.', 'error');
       return null;
     }
     return res.data.publicUrl;
@@ -916,28 +1541,87 @@
   window.__uploadPostMedia = async function (input, idx) {
     const file = input.files?.[0];
     if (!file) return;
-    toast('Enviando imagem para S3...');
+    toast('Enviando imagem...');
     const url = await uploadImageFile(file);
     if (url) {
       syncPostsFromDOM();
       editorPosts[idx].mediaUrl = url;
       renderPostsEditor();
-      toast('Imagem enviada!');
+      setDirty(true);
+      updateLivePreview();
+      toast('Imagem enviada!', 'success');
     }
   };
 
   window.__uploadGridMedia = async function (input, idx) {
     const file = input.files?.[0];
     if (!file) return;
-    toast('Enviando mídia para S3...');
+    toast('Enviando mídia...');
     const url = await uploadImageFile(file);
     if (url) {
       syncMediaFromDOM();
       editorMedia[idx].mediaUrl = url;
       renderMediaEditor();
-      toast('Mídia enviada!');
+      setDirty(true);
+      updateLivePreview();
+      toast('Mídia enviada!', 'success');
     }
   };
+
+  function collectBuilderConfig() {
+    syncPostsFromDOM();
+    syncMediaFromDOM();
+    const slug = sanitizeSlug($('edSlug').value);
+    const extraAmt = Number($('edPpExtraAmount').value || 12);
+    return {
+      slug,
+      displayName: $('edName').value.trim() || 'Criadora VIP',
+      handle: $('edHandle').value.trim() || '@' + (slug || 'criadora'),
+      avatarUrl: $('edAvatarUrl').value.trim() || '/exclusiivip/images/perfil.webp',
+      bannerUrl: $('edBannerUrl').value.trim() || '/exclusiivip/images/banner.webp',
+      bio: $('edBio').value,
+      keepBioEmojis: $('edKeepBioEmojis').checked,
+      stats: {
+        photos: Number($('edStatPhotos').value || 0),
+        videos: Number($('edStatVideos').value || 0),
+        subscribers: Number($('edStatSubs').value || 0)
+      },
+      sectionTitle1: $('edSecTitle1').value.trim() || 'Assinaturas',
+      sectionTitle2: $('edSecTitle2').value.trim() || 'Assinaturas Especiais',
+      keepPlanEmojis: $('edKeepPlanEmojis').checked,
+      plans: {
+        mensal: {
+          label: $('edPlanMensalLabel').value.trim() || 'Plano Mensal',
+          price: Number($('edPlanMensalPrice').value || 25),
+          enabled: $('edPlanMensalEnabled').checked
+        },
+        trimestral: {
+          label: $('edPlanTrimestralLabel').value.trim() || 'VIP + Chamada de Vídeo',
+          price: Number($('edPlanTrimestralPrice').value || 45),
+          enabled: $('edPlanTrimestralEnabled').checked
+        },
+        semestral: {
+          label: $('edPlanSemestralLabel').value.trim() || 'Meu WhatsApp Pessoal',
+          price: Number($('edPlanSemestralPrice').value || 80),
+          enabled: $('edPlanSemestralEnabled').checked
+        }
+      },
+      totalPosts: Number($('edTotalPosts').value || 0),
+      posts: editorPosts,
+      totalMedia: Number($('edTotalMedia').value || 0),
+      useDefaultMediaGrid: $('edUseDefaultMedia').checked,
+      mediaGrid: editorMedia,
+      postPaymentMode: $('edCustomPostPay').checked ? 'custom' : 'default',
+      postPayment: {
+        title: $('edPpTitle').value.trim() || 'Pagamento confirmado!',
+        subtitle: $('edPpSub').value.trim() || 'Escolha onde deseja receber os conteúdos:',
+        buttonText: $('edPpBtn').value.trim() || 'Continuar',
+        redirectUrl: $('edPpRedirect').value.trim() || 'https://www.souprivacy.com',
+        enableExtraStep: $('edPpExtraStep').checked,
+        extraAmount: Number.isFinite(extraAmt) && extraAmt >= 3 ? extraAmt : 12.00
+      }
+    };
+  }
 
   function setupBuilderEvents() {
     if (setupBuilderEvents._done) return;
@@ -950,8 +1634,27 @@
         ['perfil', 'planos', 'posts', 'midias', 'pos'].forEach((t) => {
           $('etab-' + t).classList.toggle('hidden', t !== btn.dataset.etab);
         });
+        if (btn.dataset.etab === 'midias') {
+          phonePreviewMode = 'media';
+          applyPhonePreviewMode();
+        } else if (btn.dataset.etab === 'pos') {
+          phonePreviewMode = 'postpay';
+          applyPhonePreviewMode();
+        } else {
+          phonePreviewMode = 'posts';
+          applyPhonePreviewMode();
+        }
       });
     });
+
+    document.querySelectorAll('#phoneModePills .phone-mode-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        phonePreviewMode = btn.dataset.pmode;
+        applyPhonePreviewMode();
+      });
+    });
+    $('pmTabPosts')?.addEventListener('click', () => { phonePreviewMode = 'posts'; applyPhonePreviewMode(); });
+    $('pmTabMedia')?.addEventListener('click', () => { phonePreviewMode = 'media'; applyPhonePreviewMode(); });
 
     $('siteSelector').addEventListener('change', () => {
       const s = mySites.find((x) => x.id === $('siteSelector').value);
@@ -959,24 +1662,64 @@
     });
 
     $('btnNewSite').addEventListener('click', startNewSite);
+    $('btnDuplicateSite').addEventListener('click', duplicateCurrentSite);
 
-    $('btnDuplicateSite').addEventListener('click', () => {
-      currentSiteId = null;
-      $('siteSelector').value = '';
-      const curSlug = $('edSlug').value.trim();
-      $('edSlug').value = curSlug ? `${curSlug}-2` : '';
-      const openBtn = $('btnOpenLiveSite');
-      if (openBtn) openBtn.classList.add('hidden');
-      updateLivePreview();
-      toast('Modelo duplicado! Escolha o novo link e clique em Salvar e Publicar.');
+    // Export / Import JSON
+    $('btnExportConfig')?.addEventListener('click', () => {
+      const cfg = collectBuilderConfig();
+      const fname = `souprivacy-${cfg.slug || 'modelo'}.json`;
+      downloadFile(fname, JSON.stringify(cfg, null, 2), 'application/json');
+      toast('Configuração exportada em JSON!', 'success');
+    });
+
+    $('fileImportConfig')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object') throw new Error('Arquivo inválido');
+        loadConfigIntoForm(parsed.slug || $('edSlug').value, $('edPublished').value !== 'false', parsed);
+        setDirty(true);
+        toast('Configuração importada! Revise e clique em Salvar.', 'success');
+      } catch (err) {
+        toast('Arquivo JSON inválido.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // Bio emoji quick insert
+    document.querySelectorAll('#bioEmojiBar .emoji-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ta = $('edBio');
+        const emoji = btn.dataset.emoji || '';
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        ta.value = ta.value.slice(0, start) + emoji + ta.value.slice(end);
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = start + emoji.length;
+        setDirty(true);
+        updateLivePreview();
+      });
     });
 
     $('edUseDefaultMedia').addEventListener('change', (e) => {
       $('customMediaSection').classList.toggle('hidden', e.target.checked);
+      setDirty(true);
+      updateLivePreview();
     });
 
     $('edCustomPostPay').addEventListener('change', (e) => {
       $('customPostPayFields').classList.toggle('hidden', !e.target.checked);
+      setDirty(true);
+      updateLivePreview();
+    });
+
+    $('edPpExtraStep')?.addEventListener('change', (e) => {
+      $('edPpExtraAmountWrap').classList.toggle('hidden', !e.target.checked);
+      setDirty(true);
+      updateLivePreview();
     });
 
     $('edAvatarUrl').addEventListener('input', (e) => { if (e.target.value) $('prevAvatar').src = e.target.value; });
@@ -984,12 +1727,44 @@
 
     $('fileAvatar').addEventListener('change', async (e) => {
       const url = await uploadImageFile(e.target.files?.[0]);
-      if (url) { $('edAvatarUrl').value = url; $('prevAvatar').src = url; updateLivePreview(); toast('Foto de perfil atualizada!'); }
+      if (url) {
+        $('edAvatarUrl').value = url;
+        $('prevAvatar').src = url;
+        setDirty(true);
+        updateLivePreview();
+        toast('Foto de perfil atualizada!', 'success');
+      }
     });
 
     $('fileBanner').addEventListener('change', async (e) => {
       const url = await uploadImageFile(e.target.files?.[0]);
-      if (url) { $('edBannerUrl').value = url; $('prevBanner').src = url; updateLivePreview(); toast('Banner atualizado!'); }
+      if (url) {
+        $('edBannerUrl').value = url;
+        $('prevBanner').src = url;
+        setDirty(true);
+        updateLivePreview();
+        toast('Banner atualizado!', 'success');
+      }
+    });
+
+    $('fileBulkMedia')?.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      toast(`Enviando ${files.length} imagem(ns)...`);
+      syncMediaFromDOM();
+      let okCount = 0;
+      for (const file of files) {
+        const url = await uploadImageFile(file);
+        if (url) {
+          editorMedia.push({ mediaUrl: url, blurMedia: true, isVideo: false, videoDuration: '0:45' });
+          okCount++;
+        }
+      }
+      renderMediaEditor();
+      setDirty(true);
+      updateLivePreview();
+      toast(`${okCount} mídia(s) adicionada(s)!`, 'success');
+      e.target.value = '';
     });
 
     $('btnAddPost').addEventListener('click', () => {
@@ -1005,6 +1780,7 @@
         commentsCount: 8
       });
       renderPostsEditor();
+      setDirty(true);
       updateLivePreview();
     });
 
@@ -1017,21 +1793,43 @@
         videoDuration: '0:45'
       });
       renderMediaEditor();
+      setDirty(true);
+      updateLivePreview();
     });
 
     $('view-builder').addEventListener('input', (e) => {
-      if (e.target.matches('[data-pf="mediaUrl"]')) {
+      if (e.target.matches('#siteSelector')) return;
+      if (e.target.matches('[data-pf="mediaUrl"], [data-mf="mediaUrl"]')) {
         const img = e.target.closest('.upload-box')?.querySelector('.upload-preview');
         if (img && e.target.value) img.src = e.target.value;
       }
+      setDirty(true);
       updateLivePreview();
     });
 
     $('view-builder').addEventListener('change', (e) => {
-      if (e.target.matches('[data-pf="blurMedia"]')) {
+      if (e.target.matches('#siteSelector')) return;
+      if (e.target.matches('[data-pf="blurMedia"], [data-mf="blurMedia"]')) {
         const img = e.target.closest('.item-card')?.querySelector('.upload-preview');
         if (img) img.classList.toggle('blurred', e.target.checked);
       }
+      if (e.target.matches('[data-pf="isVideo"]')) {
+        const dur = e.target.closest('.item-card')?.querySelector('[data-pf="videoDuration"]');
+        if (dur) {
+          const isVid = e.target.value === 'true';
+          dur.disabled = !isVid;
+          dur.style.opacity = isVid ? '1' : '.6';
+        }
+      }
+      if (e.target.matches('[data-mf="isVideo"]')) {
+        const dur = e.target.closest('.item-card')?.querySelector('[data-mf="videoDuration"]');
+        if (dur) {
+          const isVid = e.target.value === 'true';
+          dur.disabled = !isVid;
+          dur.style.opacity = isVid ? '1' : '.6';
+        }
+      }
+      setDirty(true);
       updateLivePreview();
     });
 
@@ -1039,54 +1837,49 @@
   }
 
   async function saveSite() {
-    if (!awsCfg) {
-      toast('Modo demonstração: conecte a AWS para salvar.');
-      return;
-    }
-    syncPostsFromDOM();
-    syncMediaFromDOM();
-
-    const slug = $('edSlug').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+    const config = collectBuilderConfig();
+    const slug = config.slug;
     if (!slug) {
-      toast('Informe o link do site (ex: seunome)');
+      toast('Informe o link do site (ex: seunome).', 'warning');
+      $('edSlug').focus();
       return;
     }
 
-    const config = {
-      slug,
-      displayName: $('edName').value.trim() || 'Criadora VIP',
-      handle: $('edHandle').value.trim() || '@' + slug,
-      avatarUrl: $('edAvatarUrl').value.trim() || '/exclusiivip/images/perfil.webp',
-      bannerUrl: $('edBannerUrl').value.trim() || '/exclusiivip/images/banner.webp',
-      bio: $('edBio').value,
-      keepBioEmojis: $('edKeepBioEmojis').checked,
-      stats: {
-        photos: Number($('edStatPhotos').value || 0),
-        videos: Number($('edStatVideos').value || 0),
-        subscribers: Number($('edStatSubs').value || 0)
-      },
-      sectionTitle1: $('edSecTitle1').value.trim() || 'Assinaturas',
-      sectionTitle2: $('edSecTitle2').value.trim() || 'Assinaturas Especiais',
-      keepPlanEmojis: $('edKeepPlanEmojis').checked,
-      plans: {
-        mensal: { label: $('edPlanMensalLabel').value.trim() || 'Plano Mensal', price: Number($('edPlanMensalPrice').value || 25), enabled: true },
-        trimestral: { label: $('edPlanTrimestralLabel').value.trim() || 'VIP + Chamada de Vídeo', price: Number($('edPlanTrimestralPrice').value || 45), enabled: true },
-        semestral: { label: $('edPlanSemestralLabel').value.trim() || 'Meu WhatsApp Pessoal', price: Number($('edPlanSemestralPrice').value || 80), enabled: true }
-      },
-      totalPosts: Number($('edTotalPosts').value || 0),
-      posts: editorPosts,
-      totalMedia: Number($('edTotalMedia').value || 0),
-      useDefaultMediaGrid: $('edUseDefaultMedia').checked,
-      mediaGrid: editorMedia,
-      postPaymentMode: $('edCustomPostPay').checked ? 'custom' : 'default',
-      postPayment: {
-        title: $('edPpTitle').value.trim() || 'Pagamento confirmado!',
-        subtitle: $('edPpSub').value.trim() || 'Escolha onde deseja receber os conteúdos:',
-        buttonText: $('edPpBtn').value.trim() || 'Continuar',
-        redirectUrl: $('edPpRedirect').value.trim() || 'https://www.souprivacy.com',
-        enableExtraStep: $('edPpExtraStep').checked
+    // Validate enabled plan prices >= 3
+    for (const key of ['mensal', 'trimestral', 'semestral']) {
+      const p = config.plans[key];
+      if (p.enabled && (!Number.isFinite(p.price) || p.price < 3)) {
+        toast(`O valor de "${p.label}" precisa ser no mínimo R$ 3,00.`, 'warning');
+        return;
       }
-    };
+    }
+
+    if (isDemoMode || !awsCfg) {
+      const isPub = $('edPublished').value === 'true';
+      if (currentSiteId) {
+        const idx = mySites.findIndex((s) => s.id === currentSiteId);
+        if (idx >= 0) {
+          mySites[idx] = { ...mySites[idx], slug, config, is_published: isPub };
+        }
+      } else {
+        const newId = 'demo-site-' + Date.now();
+        currentSiteId = newId;
+        mySites.unshift({
+          id: newId,
+          user_id: profile.id,
+          slug,
+          config,
+          is_published: isPub,
+          created_at: new Date().toISOString()
+        });
+      }
+      setDirty(false);
+      renderDashboardSites();
+      populateSiteSelectors();
+      $('siteSelector').value = currentSiteId;
+      toast(`Salvo localmente (demo) em souprivacy.com/${slug}!`, 'success');
+      return;
+    }
 
     const btn = $('btnSaveSite');
     btn.disabled = true;
@@ -1108,128 +1901,351 @@
     btn.textContent = 'Salvar e Publicar';
 
     if (!res.ok) {
-      toast('Erro ao salvar: ' + (res.data?.error || ''));
+      toast('Erro ao salvar: ' + (res.data?.error || ''), 'error');
       return;
     }
 
     currentSiteId = res.data.site.id;
-    toast(`Site publicado em souprivacy.com/${slug}!`);
+    setDirty(false);
+    toast(`Site publicado em souprivacy.com/${slug}!`, 'success');
     await loadSites();
   }
 
   // ---------- Gateway (WiinPay) ----------
+  function updateGatewayUIState() {
+    const hasKey = Boolean(myGatewayKey && myGatewayKey.trim().length > 0);
+    const pill = $('gwStatusPill');
+    if (pill) {
+      pill.className = `status-pill ${hasKey ? 'approved' : 'pending'}`;
+      pill.textContent = hasKey ? 'Configurado' : 'Não configurado';
+    }
+    $('dashGatewayAlert')?.classList.toggle('hidden', hasKey);
+    $('gatewayWarnBadge')?.classList.toggle('hidden', hasKey);
+  }
+
   async function loadGateway() {
     $('gwWebhookUrl').value = `${awsCfg?.apiBase || window.location.origin}/api/webhook`;
     const res = await apiFetch('/api/my/gateway');
-    if (res.ok && res.data?.api_key) $('gwApiKey').value = res.data.api_key;
+    if (res.ok && res.data?.api_key) {
+      myGatewayKey = res.data.api_key;
+      $('gwApiKey').value = myGatewayKey;
+    } else {
+      myGatewayKey = '';
+    }
+    updateGatewayUIState();
   }
 
   function setupGatewayEvents() {
     if (setupGatewayEvents._done) return;
     setupGatewayEvents._done = true;
 
+    $('btnToggleGwKey')?.addEventListener('click', () => {
+      const inp = $('gwApiKey');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    $('btnCopyWebhook')?.addEventListener('click', () => {
+      const val = $('gwWebhookUrl').value;
+      navigator.clipboard?.writeText(val)
+        .then(() => toast('URL do Webhook copiada!', 'success'))
+        .catch(() => toast(val));
+    });
+
     $('btnSaveGateway').addEventListener('click', async () => {
-      if (!awsCfg) { toast('Modo demonstração: conecte a AWS para salvar.'); return; }
       const apiKey = $('gwApiKey').value.trim();
-      if (!apiKey) { toast('Cole sua API Key da WiinPay.'); return; }
+      if (!apiKey) {
+        toast('Cole sua API Key da WiinPay.', 'warning');
+        return;
+      }
+      if (isDemoMode || !awsCfg) {
+        myGatewayKey = apiKey;
+        updateGatewayUIState();
+        toast('Chave WiinPay salva localmente (demo)!', 'success');
+        return;
+      }
       const btn = $('btnSaveGateway');
       btn.disabled = true;
+      btn.textContent = 'Salvando...';
       const res = await apiFetch('/api/my/gateway', { method: 'POST', body: { api_key: apiKey } });
       btn.disabled = false;
-      if (!res.ok) toast('Erro ao salvar gateway: ' + (res.data?.error || ''));
-      else toast('Chave WiinPay salva com sucesso!');
+      btn.textContent = 'Salvar Chave WiinPay';
+      if (!res.ok) {
+        toast('Erro ao salvar gateway: ' + (res.data?.error || ''), 'error');
+      } else {
+        myGatewayKey = apiKey;
+        updateGatewayUIState();
+        toast('Chave WiinPay salva com sucesso!', 'success');
+      }
     });
   }
 
   // ---------- Métricas ----------
   async function loadMetrics() {
+    if (isDemoMode) {
+      renderMetrics();
+      return;
+    }
     const res = await apiFetch('/api/my/metrics');
     if (res.ok) {
       myEvents = res.data?.events || [];
       renderMetrics();
+      renderDashboardSites();
     }
   }
 
+  function filterEventsByPeriod(events, period) {
+    if (period === 'all') return events;
+    const now = Date.now();
+    let cutoff = 0;
+    if (period === 'today') {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      cutoff = d.getTime();
+    } else if (period === '7d') {
+      cutoff = now - 7 * 86400000;
+    } else if (period === '30d') {
+      cutoff = now - 30 * 86400000;
+    }
+    return events.filter((e) => new Date(e.created_at).getTime() >= cutoff);
+  }
+
+  function getFilteredMetricsEvents() {
+    const filterSite = $('metricsSiteFilter')?.value || 'all';
+    const filterPeriod = $('metricsPeriodFilter')?.value || 'all';
+    let list = filterEventsByPeriod(myEvents, filterPeriod);
+    if (filterSite !== 'all') {
+      list = list.filter((e) => (e.siteId || e.site_id) === filterSite);
+    }
+    return list;
+  }
+
   function renderMetrics() {
-    const filterSite = $('metricsSiteFilter').value || 'all';
-    const filtered = filterSite === 'all'
-      ? myEvents
-      : myEvents.filter((e) => (e.siteId || e.site_id) === filterSite);
-
-    let clicks = 0, pixGen = 0, pixPaid = 0, revenue = 0;
+    // Overall dashboard KPIs (all events)
+    let views = 0, clicks = 0, pixGen = 0, pixPaid = 0, revenue = 0;
     myEvents.forEach((e) => {
-      if (e.event_type === 'click') clicks++;
+      if (e.event_type === 'pageview') views++;
+      else if (e.event_type === 'click') clicks++;
       else if (e.event_type === 'pix_generated') pixGen++;
-      else if (e.event_type === 'pix_paid') { pixPaid++; revenue += Number(e.amount || 0); }
+      else if (e.event_type === 'pix_paid') {
+        pixPaid++;
+        revenue += Number(e.amount || 0);
+      }
     });
 
+    $('kpiViews').textContent = views;
+    $('kpiCtrHint').textContent = `CTR de planos: ${pct(clicks, views)}`;
     $('kpiClicks').textContent = clicks;
+    $('kpiCheckoutRate').textContent = `Início de checkout: ${pct(pixGen, clicks)}`;
     $('kpiPixGen').textContent = pixGen;
-    $('kpiPixPaid').textContent = pixPaid;
+    $('kpiPixPaidHint').textContent = `${pixPaid} confirmados`;
     $('kpiRevenue').textContent = brl(revenue);
-    const conv = pixGen > 0 ? ((pixPaid / pixGen) * 100).toFixed(1) : '0';
-    $('kpiConversion').textContent = `Conversão PIX: ${conv}%`;
+    const ticket = pixPaid > 0 ? revenue / pixPaid : 0;
+    $('kpiConversion').textContent = `Conversão PIX: ${pct(pixPaid, pixGen)} · Ticket: ${brl(ticket)}`;
 
-    let fViews = 0, fClicks = 0, fGen = 0, fPaid = 0;
+    renderDashboardCharts(myEvents);
+
+    // Metrics view (filtered by period + site)
+    const filtered = getFilteredMetricsEvents();
+    let fViews = 0, fClicks = 0, fGen = 0, fPaid = 0, fRev = 0;
+    const bySite = {};
+    const byPlan = {};
+
     filtered.forEach((e) => {
-      if (e.event_type === 'pageview') fViews++;
-      else if (e.event_type === 'click') fClicks++;
-      else if (e.event_type === 'pix_generated') fGen++;
-      else if (e.event_type === 'pix_paid') fPaid++;
+      const sid = e.siteId || e.site_id || 'unknown';
+      if (!bySite[sid]) bySite[sid] = { views: 0, gen: 0, paid: 0, rev: 0 };
+
+      if (e.event_type === 'pageview') { fViews++; bySite[sid].views++; }
+      else if (e.event_type === 'click') { fClicks++; }
+      else if (e.event_type === 'pix_generated') { fGen++; bySite[sid].gen++; }
+      else if (e.event_type === 'pix_paid') {
+        const amt = Number(e.amount || 0);
+        fPaid++;
+        fRev += amt;
+        bySite[sid].paid++;
+        bySite[sid].rev += amt;
+        const pk = e.plan_key || 'outros';
+        if (!byPlan[pk]) byPlan[pk] = { count: 0, rev: 0 };
+        byPlan[pk].count++;
+        byPlan[pk].rev += amt;
+      }
     });
+
     $('mViews').textContent = fViews;
     $('mClicks').textContent = fClicks;
+    $('mCtrHint').textContent = `CTR: ${pct(fClicks, fViews)}`;
     $('mPixGen').textContent = fGen;
+    $('mCheckoutHint').textContent = `Checkout: ${pct(fGen, fClicks)}`;
     $('mPixPaid').textContent = fPaid;
+    $('mConvHint').textContent = `Conversão: ${pct(fPaid, fGen)}`;
+    $('mRevenue').textContent = brl(fRev);
+    $('mTicketHint').textContent = `Ticket médio: ${brl(fPaid > 0 ? fRev / fPaid : 0)}`;
 
-    const labels = {
-      pageview: 'Visualização',
-      click: 'Clique no plano',
-      pix_generated: 'PIX gerado',
-      pix_paid: 'PIX confirmado'
+    const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    $('metricsUpdatedAt').textContent = `Última atualização às ${nowStr} · ${autoRefreshEnabled ? 'atualizando a cada 10s' : 'atualização automática pausada'}`;
+
+    // Site breakdown
+    const siteBreakEl = $('metricsSiteBreakdown');
+    const siteEntries = Object.entries(bySite).sort((a, b) => b[1].rev - a[1].rev);
+    if (!siteEntries.length) {
+      siteBreakEl.innerHTML = '<div class="form-hint" style="padding:12px 0">Sem dados para o período selecionado.</div>';
+    } else {
+      siteBreakEl.innerHTML = siteEntries.slice(0, 6).map(([sid, st]) => {
+        const site = mySites.find((s) => s.id === sid);
+        const label = site ? `${site.config?.displayName || site.slug} (/${site.slug})` : sid;
+        return `<div class="breakdown-row">
+          <div>
+            <div class="breakdown-title">${escapeHtml(label)}</div>
+            <div class="breakdown-sub">${st.views} views · ${st.gen} PIX ger. · ${st.paid} pagos (${pct(st.paid, st.gen)})</div>
+          </div>
+          <div class="breakdown-val">${brl(st.rev)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // Plan breakdown
+    const planNames = {
+      mensal: 'Plano Mensal (Principal)',
+      trimestral: 'Plano Especial 1',
+      semestral: 'Plano Especial 2',
+      extra12: 'Etapa Adicional (Upsell)',
+      outros: 'Outros'
+    };
+    const planBreakEl = $('metricsPlanBreakdown');
+    const planEntries = Object.entries(byPlan).sort((a, b) => b[1].rev - a[1].rev);
+    if (!planEntries.length) {
+      planBreakEl.innerHTML = '<div class="form-hint" style="padding:12px 0">Nenhum pagamento PIX confirmado neste período.</div>';
+    } else {
+      planBreakEl.innerHTML = planEntries.map(([pk, st]) => `
+        <div class="breakdown-row">
+          <div>
+            <div class="breakdown-title">${escapeHtml(planNames[pk] || pk)}</div>
+            <div class="breakdown-sub">${st.count} venda${st.count === 1 ? '' : 's'} confirmada${st.count === 1 ? '' : 's'}</div>
+          </div>
+          <div class="breakdown-val">${brl(st.rev)}</div>
+        </div>`).join('');
+    }
+
+    // Events table
+    const tableEvents = metricsTypeFilter === 'all'
+      ? filtered
+      : filtered.filter((e) => e.event_type === metricsTypeFilter);
+
+    $('metricsEventsCount').textContent = `${tableEvents.length} evento${tableEvents.length === 1 ? '' : 's'}`;
+
+    const badgeMap = {
+      pageview: '<span class="status-pill info">Visualização</span>',
+      click: '<span class="status-pill neutral">Clique no plano</span>',
+      pix_generated: '<span class="status-pill pending">PIX gerado</span>',
+      pix_paid: '<span class="status-pill approved">PIX confirmado</span>'
     };
 
     const body = $('metricsEventsBody');
-    if (filtered.length === 0) {
-      body.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Nenhum evento registrado ainda.</td></tr>';
+    if (tableEvents.length === 0) {
+      body.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="empty-state-title">Nenhum evento encontrado</div><div>Ajuste os filtros ou aguarde novos acessos.</div></div></td></tr>';
       return;
     }
 
-    body.innerHTML = filtered.slice(0, 50).map((e) => {
+    body.innerHTML = tableEvents.slice(0, 80).map((e) => {
       const sid = e.siteId || e.site_id;
       const site = mySites.find((s) => s.id === sid);
-      const time = new Date(e.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const dt = new Date(e.created_at);
+      const time = dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
+        dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       return `<tr>
         <td>${time}</td>
-        <td><strong>${labels[e.event_type] || e.event_type}</strong></td>
+        <td>${badgeMap[e.event_type] || escapeHtml(e.event_type)}</td>
         <td>/${escapeHtml(site?.slug || '-')}</td>
         <td>${escapeHtml(e.plan_key || '-')}</td>
-        <td>${e.amount ? brl(e.amount) : '-'}</td>
+        <td><strong>${e.amount ? brl(e.amount) : '-'}</strong></td>
       </tr>`;
     }).join('');
+  }
+
+  function exportMetricsCsv() {
+    const filtered = getFilteredMetricsEvents();
+    const list = metricsTypeFilter === 'all'
+      ? filtered
+      : filtered.filter((e) => e.event_type === metricsTypeFilter);
+    const rows = [['Data/Hora', 'Evento', 'Site', 'Plano', 'Valor (BRL)']];
+    list.forEach((e) => {
+      const sid = e.siteId || e.site_id;
+      const site = mySites.find((s) => s.id === sid);
+      rows.push([
+        e.created_at || '',
+        e.event_type || '',
+        site?.slug || '',
+        e.plan_key || '',
+        e.amount ? Number(e.amount).toFixed(2) : ''
+      ]);
+    });
+    const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n');
+    downloadFile(`souprivacy-metricas-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8;');
+    toast('Relatório CSV exportado!', 'success');
   }
 
   function setupMetricsEvents() {
     if (setupMetricsEvents._done) return;
     setupMetricsEvents._done = true;
+
     $('metricsSiteFilter').addEventListener('change', renderMetrics);
-    $('btnRefreshMetrics').addEventListener('click', loadMetrics);
-    $('btnRefreshAdmin').addEventListener('click', loadAdminPanel);
+    $('metricsPeriodFilter').addEventListener('change', renderMetrics);
+    $('btnRefreshMetrics').addEventListener('click', () => {
+      loadMetrics();
+      toast('Métricas atualizadas!', 'success');
+    });
+    $('btnExportMetricsCsv')?.addEventListener('click', exportMetricsCsv);
+    $('btnToggleAutoRefresh')?.addEventListener('click', () => {
+      autoRefreshEnabled = !autoRefreshEnabled;
+      $('btnToggleAutoRefresh').textContent = `Ao vivo: ${autoRefreshEnabled ? 'ON' : 'OFF'}`;
+      $('metricsLiveDot').style.opacity = autoRefreshEnabled ? '1' : '0.25';
+      renderMetrics();
+    });
+
+    document.querySelectorAll('#metricsTypeFilter .filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#metricsTypeFilter .filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        metricsTypeFilter = btn.dataset.etype;
+        renderMetrics();
+      });
+    });
   }
 
   // ---------- Administração (Super Admin) ----------
   async function loadAdminPanel() {
     if (profile?.role !== 'admin') return;
+    if (isDemoMode) {
+      renderAdminPanel();
+      return;
+    }
     const res = await apiFetch('/api/admin');
     if (!res.ok) return;
-    const { users, metricsByUser } = res.data;
+    adminUsersCache = res.data?.users || [];
+    adminMetricsCache = res.data?.metricsByUser || {};
+    renderAdminPanel();
+  }
+
+  function renderAdminPanel() {
+    const users = adminUsersCache;
+    const metricsByUser = adminMetricsCache;
 
     const pending = users.filter((u) => u.status === 'pending').length;
     const approved = users.filter((u) => u.status === 'approved').length;
+    const rejected = users.filter((u) => u.status === 'rejected').length;
+
+    let totalSites = 0, totalPaid = 0, totalRev = 0;
+    Object.values(metricsByUser).forEach((m) => {
+      totalSites += Number(m.sites || 0);
+      totalPaid += Number(m.pix_paid || 0);
+      totalRev += Number(m.revenue || 0);
+    });
 
     $('admTotalUsers').textContent = users.length;
+    $('admUsersBreakdown').textContent = `${approved} aprovados · ${rejected} recusados`;
     $('admPendingUsers').textContent = pending;
-    $('admApprovedUsers').textContent = approved;
+    $('admTotalSites').textContent = totalSites;
+    $('admTotalPixPaid').textContent = `${totalPaid} PIX confirmados`;
+    $('admTotalRevenue').textContent = brl(totalRev);
 
     const badge = $('pendingCountBadge');
     if (pending > 0) {
@@ -1239,46 +2255,191 @@
       badge.classList.add('hidden');
     }
 
-    $('adminUsersBody').innerHTML = users.map((u) => {
+    // Filter + Search + Sort
+    const q = ($('adminUserSearch')?.value || '').trim().toLowerCase();
+    const sortBy = $('adminUserSort')?.value || 'pending_first';
+
+    let list = users.filter((u) => {
+      if (adminStatusFilter !== 'all' && u.status !== adminStatusFilter) return false;
+      if (q) {
+        const hay = `${u.full_name || ''} ${u.email || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const statusOrder = { pending: 0, approved: 1, rejected: 2 };
+    list.sort((a, b) => {
+      const ma = metricsByUser[a.id] || {};
+      const mb = metricsByUser[b.id] || {};
+      if (sortBy === 'pending_first') {
+        const diff = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
+        if (diff !== 0) return diff;
+        return Number(mb.revenue || 0) - Number(ma.revenue || 0);
+      }
+      if (sortBy === 'revenue_desc') return Number(mb.revenue || 0) - Number(ma.revenue || 0);
+      if (sortBy === 'paid_desc') return Number(mb.pix_paid || 0) - Number(ma.pix_paid || 0);
+      if (sortBy === 'sites_desc') return Number(mb.sites || 0) - Number(ma.sites || 0);
+      return String(a.full_name || a.email || '').localeCompare(String(b.full_name || b.email || ''), 'pt-BR');
+    });
+
+    $('admFilteredCount').textContent = `${list.length} de ${users.length}`;
+
+    const body = $('adminUsersBody');
+    if (list.length === 0) {
+      body.innerHTML = '<tr><td colspan="9"><div class="empty-state"><div class="empty-state-title">Nenhum usuário encontrado</div><div>Ajuste a busca ou o filtro de status.</div></div></td></tr>';
+      return;
+    }
+
+    body.innerHTML = list.map((u) => {
       const m = metricsByUser[u.id] || {};
       const pillCls = u.status === 'approved' ? 'approved' : (u.status === 'rejected' ? 'rejected' : 'pending');
       const pillTxt = u.status === 'approved' ? 'Aprovado' : (u.status === 'rejected' ? 'Recusado' : 'Pendente');
+      const conv = pct(m.pix_paid || 0, m.pix_generated || 0);
       return `<tr>
-        <td><strong>${escapeHtml(u.full_name || '-')}</strong></td>
-        <td>${escapeHtml(u.email)}</td>
-        <td><span class="status-pill ${pillCls}" style="margin:0;padding:3px 9px;font-size:11.5px">${pillTxt}</span></td>
+        <td>
+          <div class="site-cell-name">
+            ${escapeHtml(u.full_name || '-')}
+            ${u.role === 'admin' ? '<span class="role-chip" style="margin-left:5px">Admin</span>' : ''}
+          </div>
+          <div class="site-cell-handle">${escapeHtml(u.email)}</div>
+        </td>
+        <td><span class="status-pill ${pillCls}">${pillTxt}</span></td>
         <td>${m.sites || 0}</td>
         <td>${m.clicks || 0}</td>
         <td>${m.pix_generated || 0}</td>
         <td>${m.pix_paid || 0}</td>
+        <td>${conv}</td>
         <td><strong>${brl(m.revenue || 0)}</strong></td>
-        <td style="display:flex;gap:6px">
-          ${u.status !== 'approved' ? `<button class="btn btn-success btn-sm" type="button" onclick="window.__setUserStatus('${u.id}','approved')">Aprovar</button>` : ''}
-          ${u.status !== 'rejected' && u.role !== 'admin' ? `<button class="btn btn-danger btn-sm" type="button" onclick="window.__setUserStatus('${u.id}','rejected')">Recusar</button>` : ''}
+        <td>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__inspectAdminUser('${escapeHtml(u.id)}')">Detalhes</button>
+            ${u.status !== 'approved' ? `<button class="btn btn-success btn-xs" type="button" onclick="window.__confirmUserStatus('${escapeHtml(u.id)}','approved')">Aprovar</button>` : ''}
+            ${u.status !== 'rejected' && u.role !== 'admin' ? `<button class="btn btn-danger btn-xs" type="button" onclick="window.__confirmUserStatus('${escapeHtml(u.id)}','rejected')">Recusar</button>` : ''}
+          </div>
         </td>
       </tr>`;
     }).join('');
   }
 
-  window.__setUserStatus = async function (userId, status) {
+  window.__inspectAdminUser = function (userId) {
+    const u = adminUsersCache.find((x) => x.id === userId);
+    if (!u) return;
+    const m = adminMetricsCache[u.id] || {};
+    const created = u.created_at ? new Date(u.created_at).toLocaleDateString('pt-BR') : '-';
+    const ticket = m.pix_paid > 0 ? (m.revenue || 0) / m.pix_paid : 0;
+    const actions = [{ label: 'Fechar', className: 'btn btn-secondary btn-sm' }];
+    if (u.status !== 'approved') {
+      actions.push({
+        label: 'Aprovar usuário',
+        className: 'btn btn-success btn-sm',
+        onClick: () => executeUserStatusChange(u.id, 'approved')
+      });
+    }
+    if (u.status !== 'rejected' && u.role !== 'admin') {
+      actions.push({
+        label: 'Recusar acesso',
+        className: 'btn btn-danger btn-sm',
+        onClick: () => executeUserStatusChange(u.id, 'rejected')
+      });
+    }
+    openModal({
+      title: u.full_name || u.email,
+      bodyHtml: `
+        <div><strong>E-mail:</strong> ${escapeHtml(u.email)}</div>
+        <div style="margin-top:4px"><strong>Cadastro:</strong> ${created} · <strong>Perfil:</strong> ${u.role === 'admin' ? 'Super Admin' : 'Criador'}</div>
+        <div class="detail-grid">
+          <div class="detail-box"><div class="detail-box-label">Sites criados</div><div class="detail-box-val">${m.sites || 0}</div></div>
+          <div class="detail-box"><div class="detail-box-label">Visualizações</div><div class="detail-box-val">${m.pageviews || 0}</div></div>
+          <div class="detail-box"><div class="detail-box-label">Cliques nos planos</div><div class="detail-box-val">${m.clicks || 0}</div></div>
+          <div class="detail-box"><div class="detail-box-label">PIX Gerados / Pagos</div><div class="detail-box-val">${m.pix_generated || 0} / ${m.pix_paid || 0}</div></div>
+          <div class="detail-box"><div class="detail-box-label">Faturamento</div><div class="detail-box-val">${brl(m.revenue || 0)}</div></div>
+          <div class="detail-box"><div class="detail-box-label">Ticket Médio</div><div class="detail-box-val">${brl(ticket)}</div></div>
+        </div>`,
+      actions
+    });
+  };
+
+  window.__confirmUserStatus = function (userId, status) {
+    const u = adminUsersCache.find((x) => x.id === userId);
+    const label = u ? (u.full_name || u.email) : 'este usuário';
+    const isApprove = status === 'approved';
+    openModal({
+      title: isApprove ? 'Aprovar usuário?' : 'Recusar usuário?',
+      bodyHtml: isApprove
+        ? `Deseja liberar o acesso completo ao painel para <strong>${escapeHtml(label)}</strong>?`
+        : `Deseja recusar o acesso de <strong>${escapeHtml(label)}</strong>? Ele não poderá entrar no painel até ser aprovado novamente.`,
+      actions: [
+        { label: 'Cancelar', className: 'btn btn-secondary btn-sm' },
+        {
+          label: isApprove ? 'Confirmar aprovação' : 'Confirmar recusa',
+          className: isApprove ? 'btn btn-success btn-sm' : 'btn btn-danger btn-sm',
+          onClick: () => executeUserStatusChange(userId, status)
+        }
+      ]
+    });
+  };
+
+  async function executeUserStatusChange(userId, status) {
+    if (isDemoMode) {
+      const u = adminUsersCache.find((x) => x.id === userId);
+      if (u) u.status = status;
+      renderAdminPanel();
+      toast(status === 'approved' ? 'Usuário aprovado (demo)!' : 'Usuário recusado (demo).', 'success');
+      return;
+    }
     const res = await apiFetch('/api/admin', {
       method: 'POST',
       body: { user_id: userId, status }
     });
     if (res.ok) {
-      toast(status === 'approved' ? 'Usuário aprovado!' : 'Usuário recusado.');
+      toast(status === 'approved' ? 'Usuário aprovado!' : 'Usuário recusado.', 'success');
       await loadAdminPanel();
     } else {
-      toast('Erro ao atualizar usuário.');
+      toast('Erro ao atualizar usuário.', 'error');
     }
-  };
+  }
 
-  function escapeHtml(s) {
-    return String(s || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function exportAdminCsv() {
+    const rows = [['Nome', 'Email', 'Status', 'Sites', 'Views', 'Cliques', 'PIX Gerados', 'PIX Pagos', 'Faturamento (BRL)']];
+    adminUsersCache.forEach((u) => {
+      const m = adminMetricsCache[u.id] || {};
+      rows.push([
+        u.full_name || '',
+        u.email || '',
+        u.status || '',
+        m.sites || 0,
+        m.pageviews || 0,
+        m.clicks || 0,
+        m.pix_generated || 0,
+        m.pix_paid || 0,
+        Number(m.revenue || 0).toFixed(2)
+      ]);
+    });
+    const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n');
+    downloadFile(`souprivacy-usuarios-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8;');
+    toast('Relatório de usuários exportado!', 'success');
+  }
+
+  function setupAdminEvents() {
+    if (setupAdminEvents._done) return;
+    setupAdminEvents._done = true;
+
+    $('btnRefreshAdmin')?.addEventListener('click', () => {
+      loadAdminPanel();
+      toast('Lista de usuários atualizada!', 'success');
+    });
+    $('btnExportAdminCsv')?.addEventListener('click', exportAdminCsv);
+    $('adminUserSearch')?.addEventListener('input', renderAdminPanel);
+    $('adminUserSort')?.addEventListener('change', renderAdminPanel);
+    document.querySelectorAll('#adminStatusFilter .filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#adminStatusFilter .filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        adminStatusFilter = btn.dataset.ustatus;
+        renderAdminPanel();
+      });
+    });
   }
 
   init();
