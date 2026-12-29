@@ -6,7 +6,7 @@
   <meta name="description" content="Painel administrativo SouPrivacy para gerenciar sites, gateway PIX, métricas em tempo real e usuários.">
   <title>Admin | SouPrivacy</title>
   <link rel="icon" href="/exclusiivip/images/faviconV2.png" type="image/png">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261229l">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261229m">
 </head>
 <body>
 
@@ -193,50 +193,76 @@
               <button class="btn btn-secondary btn-sm" type="button" id="btnGoGatewayAlert">Configurar Gateway</button>
             </div>
 
-            <!-- Hero + Filtro de Período -->
-            <div class="dash2-card dash2-hero">
-              <div class="dash2-hero-kicker" id="dashGreetingKicker">Bem-vindo de volta</div>
-              <h1 class="dash2-hero-name" id="dashGreeting">Criador</h1>
-              <div class="dash2-hero-date" id="dashDateLabel">—</div>
+            <!-- Cabeçalho Executivo + Filtros -->
+            <div class="dash2-card dash2-header-card">
+              <div class="dash2-header-top">
+                <div class="dash2-header-id">
+                  <div class="dash2-eyebrow">
+                    <span id="dashGreetingKicker">Bem-vindo</span>
+                    <span class="dash2-eyebrow-dot">·</span>
+                    <span id="dashDateLabel">—</span>
+                  </div>
+                  <h1 class="dash2-title" id="dashGreeting">Criador</h1>
+                </div>
 
-              <div class="dash2-period-bar" id="dashPeriodBar" role="tablist" aria-label="Período do dashboard">
-                <button class="dash2-pill active" type="button" data-period="today">Hoje</button>
-                <button class="dash2-pill" type="button" data-period="yesterday">Ontem</button>
-                <button class="dash2-pill" type="button" data-period="7d">7 dias</button>
-                <button class="dash2-pill" type="button" data-period="30d">30 dias</button>
-                <button class="dash2-pill" type="button" data-period="month">Este mês</button>
-                <button class="dash2-pill" type="button" data-period="all">Total</button>
-                <button class="dash2-pill dash2-pill-custom" type="button" data-period="custom">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  Personalizado
-                </button>
+                <div class="dash2-header-actions">
+                  <button class="dash2-live-pill" type="button" id="btnDashLiveRefresh" title="Atualizar métricas agora">
+                    <span class="dash2-live-dot"></span>
+                    <span>Ao vivo</span>
+                  </button>
+                  <select class="dash2-site-select" id="dashSiteFilter" aria-label="Filtrar dashboard por link">
+                    <option value="all">Todos os links</option>
+                  </select>
+                  <button class="btn btn-primary btn-sm" type="button" onclick="irParaNovoSite()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                    Novo link
+                  </button>
+                </div>
               </div>
 
-              <div class="dash2-custom-range hidden" id="dashCustomRange">
-                <label class="dash2-date-field">
-                  <span>De</span>
-                  <input type="date" id="dashDateStart">
-                </label>
-                <label class="dash2-date-field">
-                  <span>Até</span>
-                  <input type="date" id="dashDateEnd">
-                </label>
+              <div class="dash2-header-bar">
+                <div class="dash2-period-bar" id="dashPeriodBar" role="tablist" aria-label="Período do dashboard">
+                  <button class="dash2-pill active" type="button" data-period="today">Hoje</button>
+                  <button class="dash2-pill" type="button" data-period="yesterday">Ontem</button>
+                  <button class="dash2-pill" type="button" data-period="7d">7 dias</button>
+                  <button class="dash2-pill" type="button" data-period="30d">30 dias</button>
+                  <button class="dash2-pill" type="button" data-period="month">Este mês</button>
+                  <button class="dash2-pill" type="button" data-period="all">Total</button>
+                  <button class="dash2-pill dash2-pill-custom" type="button" data-period="custom">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    Personalizado
+                  </button>
+                </div>
+
+                <div class="dash2-custom-range hidden" id="dashCustomRange">
+                  <label class="dash2-date-field">
+                    <span>De</span>
+                    <input type="date" id="dashDateStart">
+                  </label>
+                  <label class="dash2-date-field">
+                    <span>Até</span>
+                    <input type="date" id="dashDateEnd">
+                  </label>
+                </div>
               </div>
             </div>
 
-            <!-- Linha 1: Vendas Aprovadas + Taxa de Conversão -->
+            <!-- Linha 1: Faturamento Aprovado + Taxa de Conversão -->
             <div class="dash2-row-top">
               <div class="dash2-card dash2-sales-card">
                 <div class="dash2-card-head">
                   <div class="dash2-head-left">
-                    <span class="dash2-icon-box">
+                    <span class="dash2-icon-box accent">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                     </span>
-                    <span class="dash2-card-title">Vendas Aprovadas</span>
+                    <div>
+                      <div class="dash2-card-title">Faturamento Aprovado</div>
+                      <div class="dash2-card-kicker" id="dashPeriodTag">Hoje</div>
+                    </div>
                   </div>
-                  <button class="dash2-live-pill" type="button" id="btnDashLiveRefresh" title="Atualizar dados agora">
-                    <span class="dash2-live-dot"></span>
-                    <span>Ao vivo</span>
+                  <button class="dash2-gw-chip" type="button" id="btnDashGatewayChip" title="Configurar gateways PIX">
+                    <span class="dash2-gw-dot"></span>
+                    <span id="dashPrimaryGwLabel">Gateway PIX</span>
                   </button>
                 </div>
 
@@ -247,28 +273,50 @@
                       <span class="dash2-meta-label">VENDAS</span>
                       <strong class="dash2-meta-val" id="dashApprovedCount">0</strong>
                     </div>
+                    <div class="dash2-meta-divider"></div>
                     <div class="dash2-meta-item">
                       <span class="dash2-meta-label">TICKET MÉDIO</span>
                       <strong class="dash2-meta-val" id="dashAvgTicket">R$ 0,00</strong>
                     </div>
+                    <div class="dash2-meta-divider"></div>
+                    <div class="dash2-meta-item">
+                      <span class="dash2-meta-label">PIX GERADOS</span>
+                      <strong class="dash2-meta-val" id="dashPixGenCount">0</strong>
+                    </div>
                   </div>
+                </div>
+
+                <div class="dash2-sales-foot">
+                  <div class="dash2-progress-track">
+                    <div class="dash2-progress-fill" id="dashSalesProgress" style="width:0%"></div>
+                  </div>
+                  <span class="dash2-sales-foot-txt" id="dashSalesFootTxt">Aguardando novas vendas no período</span>
                 </div>
               </div>
 
               <div class="dash2-card dash2-conv-card">
                 <div class="dash2-card-head">
                   <div class="dash2-head-left">
-                    <span class="dash2-icon-box">
+                    <span class="dash2-icon-box green">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
                     </span>
-                    <span class="dash2-card-title">Taxa de Conversão</span>
+                    <div>
+                      <div class="dash2-card-title">Conversão PIX</div>
+                      <div class="dash2-card-kicker">Pagos sobre gerados</div>
+                    </div>
                   </div>
                 </div>
 
                 <div class="dash2-donut-wrap">
                   <svg class="dash2-donut" viewBox="0 0 144 144" width="144" height="144" aria-hidden="true">
-                    <circle class="dash2-donut-track" cx="72" cy="72" r="56" fill="none" stroke-width="10"/>
-                    <circle class="dash2-donut-fill" id="dashConvRing" cx="72" cy="72" r="56" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"/>
+                    <defs>
+                      <linearGradient id="dash2RingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#f47c2b"/>
+                        <stop offset="100%" stop-color="#fb923c"/>
+                      </linearGradient>
+                    </defs>
+                    <circle class="dash2-donut-track" cx="72" cy="72" r="56" fill="none" stroke-width="11"/>
+                    <circle class="dash2-donut-fill" id="dashConvRing" cx="72" cy="72" r="56" fill="none" stroke="url(#dash2RingGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"/>
                   </svg>
                   <div class="dash2-donut-center">
                     <strong id="dashConvPct">0%</strong>
@@ -280,15 +328,18 @@
               </div>
             </div>
 
-            <!-- Linha 2: Histórico de Vendas + Visitantes / Log de Atividade -->
+            <!-- Linha 2: Evolução de Vendas + Audiência / Atividade Recente -->
             <div class="dash2-row-mid">
               <div class="dash2-card dash2-history-card">
                 <div class="dash2-card-head">
                   <div class="dash2-head-left">
-                    <span class="dash2-icon-box">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                    <span class="dash2-icon-box accent">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                     </span>
-                    <span class="dash2-card-title">Histórico de Vendas</span>
+                    <div>
+                      <div class="dash2-card-title">Evolução de Vendas</div>
+                      <div class="dash2-card-kicker">Faturamento diário confirmado</div>
+                    </div>
                   </div>
                   <div class="dash2-seg-toggle" id="dashHistoryToggle">
                     <button class="dash2-seg-btn active" type="button" data-days="7">7D</button>
@@ -306,7 +357,7 @@
                     <strong><span id="dashHistBest">R$ 0,00</span> <small id="dashHistBestDay"></small></strong>
                   </div>
                   <div class="dash2-hist-stat">
-                    <span class="dash2-meta-label">MÉDIA POR DIA</span>
+                    <span class="dash2-meta-label">MÉDIA DIÁRIA</span>
                     <strong id="dashHistAvg">R$ 0,00</strong>
                   </div>
                 </div>
@@ -318,70 +369,108 @@
                 <div class="dash2-card dash2-users-card">
                   <div class="dash2-card-head" style="margin-bottom:14px">
                     <div class="dash2-head-left">
-                      <span class="dash2-icon-box sm">
+                      <span class="dash2-icon-box sm blue">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                       </span>
-                      <span class="dash2-card-title">Visitantes</span>
+                      <span class="dash2-card-title">Audiência</span>
                     </div>
+                    <span class="dash2-today-badge"><span class="dash2-today-dot"></span><span id="dashTodayViews">0</span> hoje</span>
                   </div>
-                  <div class="dash2-users-row">
-                    <span class="dash2-meta-label">TOTAL VISITAS</span>
-                    <strong class="dash2-users-num" id="dashTotalViews">0</strong>
-                  </div>
-                  <div class="dash2-users-row">
-                    <span class="dash2-meta-label">ATIVOS HOJE</span>
-                    <strong class="dash2-users-num" id="dashTodayViews">0</strong>
+                  <div class="dash2-audience-grid">
+                    <div class="dash2-audience-tile">
+                      <span class="dash2-meta-label">VISITAS</span>
+                      <strong class="dash2-users-num" id="dashTotalViews">0</strong>
+                    </div>
+                    <div class="dash2-audience-tile">
+                      <span class="dash2-meta-label">CLIQUES PLANOS</span>
+                      <strong class="dash2-users-num" id="dashTotalClicks">0</strong>
+                    </div>
                   </div>
                 </div>
 
                 <div class="dash2-card dash2-log-card">
                   <div class="dash2-card-head" style="margin-bottom:12px">
                     <div class="dash2-head-left">
-                      <span class="dash2-icon-box sm">
+                      <span class="dash2-icon-box sm accent">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                       </span>
-                      <span class="dash2-card-title">Log de Atividade</span>
+                      <span class="dash2-card-title">Atividade Recente</span>
                     </div>
-                    <button class="dash2-ghost-icon" type="button" id="btnDashToMetrics" title="Ver métricas completas" aria-label="Ver métricas completas">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </button>
+                    <button class="dash2-text-link" type="button" id="btnDashToMetrics">Ver métricas →</button>
                   </div>
                   <div class="dash2-log-list" id="dashActivityLog"></div>
                 </div>
               </div>
             </div>
 
-            <!-- Linha 3: Métricas Complementares -->
+            <!-- Linha 3: Indicadores Complementares -->
             <div class="dash2-row-bottom">
               <div class="dash2-card dash2-mini-card">
-                <span class="dash2-icon-box">
+                <span class="dash2-icon-box green">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
                 </span>
                 <div>
                   <div class="dash2-meta-label">CONVERSÃO POR VISITA</div>
-                  <strong class="dash2-mini-val" id="dashVisitConv">0%</strong>
+                  <div class="dash2-mini-line">
+                    <strong class="dash2-mini-val" id="dashVisitConv">0%</strong>
+                    <span class="dash2-mini-sub">visita → pago</span>
+                  </div>
                 </div>
               </div>
 
               <div class="dash2-card dash2-mini-card">
-                <span class="dash2-icon-box">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span class="dash2-icon-box amber">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></svg>
                 </span>
                 <div>
                   <div class="dash2-meta-label">VISITAS POR VENDA</div>
-                  <strong class="dash2-mini-val" id="dashViewsPerSale">—</strong>
+                  <div class="dash2-mini-line">
+                    <strong class="dash2-mini-val" id="dashViewsPerSale">—</strong>
+                    <span class="dash2-mini-sub" id="dashCheckoutRateSub">CTR 0%</span>
+                  </div>
                 </div>
               </div>
 
               <button class="dash2-card dash2-mini-card dash2-mini-clickable" type="button" id="btnDashToLinks">
-                <span class="dash2-icon-box">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span class="dash2-icon-box accent">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                 </span>
                 <div style="text-align:left">
                   <div class="dash2-meta-label">LINKS PUBLICADOS</div>
-                  <strong class="dash2-mini-val" id="dashActiveLinks">0</strong>
+                  <div class="dash2-mini-line">
+                    <strong class="dash2-mini-val" id="dashActiveLinks">0</strong>
+                    <span class="dash2-mini-sub">gerenciar →</span>
+                  </div>
                 </div>
               </button>
+            </div>
+
+            <!-- Linha 4: Desempenho por Link (SouPrivacy) -->
+            <div class="dash2-card dash2-links-card">
+              <div class="dash2-card-head" style="margin-bottom:14px">
+                <div class="dash2-head-left">
+                  <span class="dash2-icon-box sm accent">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  </span>
+                  <span class="dash2-card-title">Seus Links <span class="card-sub" id="dashSitesCount" style="margin-left:6px">0 links</span></span>
+                </div>
+                <button class="btn btn-secondary btn-sm" type="button" id="btnDashManageLinks">Ver em Meus Links →</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Modelo</th>
+                      <th>Link</th>
+                      <th>Status</th>
+                      <th>PIX Pagos</th>
+                      <th>Faturamento</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashSitesBody"></tbody>
+                </table>
+              </div>
             </div>
           </section>
 
@@ -1197,6 +1286,6 @@
   </div>
 
   <div class="toast" id="adminToast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20261229l"></script>
+  <script src="/admin/admin.js?v=20261229m"></script>
 </body>
 </html>

@@ -60,6 +60,7 @@
   let dashHistoryDays = 7;
   let dashCustomStart = '';
   let dashCustomEnd = '';
+  let dashSiteFilterVal = 'all';
   let gwModalScope = 'all';
   let currentSiteId = null;
   let editorPosts = [];
@@ -943,6 +944,11 @@
       toast('Dashboard atualizado!', 'info');
     });
     $('btnGoGatewayAlert')?.addEventListener('click', () => switchView('gateway'));
+    $('btnDashGatewayChip')?.addEventListener('click', () => switchView('gateway'));
+    $('dashSiteFilter')?.addEventListener('change', (e) => {
+      dashSiteFilterVal = e.target.value || 'all';
+      renderNewDashboard();
+    });
   }
 
   function filterDashEvents(events) {
@@ -1019,6 +1025,7 @@
 
     myEvents.forEach((ev) => {
       if (ev.event_type !== 'pix_paid') return;
+      if (dashSiteFilterVal !== 'all' && (ev.siteId || ev.site_id) !== dashSiteFilterVal) return;
       const d = new Date(ev.created_at);
       if (!Number.isFinite(d.getTime())) return;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1091,8 +1098,8 @@
       <svg class="dash2-spline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de histórico de vendas">
         <defs>
           <linearGradient id="dash2AreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ef233c" stop-opacity="0.26"/>
-            <stop offset="100%" stop-color="#ef233c" stop-opacity="0"/>
+            <stop offset="0%" stop-color="#f47c2b" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#f47c2b" stop-opacity="0"/>
           </linearGradient>
         </defs>
         ${yTicks}
@@ -1116,13 +1123,45 @@
     });
   }
 
+  function updateDashPrimaryGatewayChip() {
+    const lbl = $('dashPrimaryGwLabel');
+    const dot = document.querySelector('#btnDashGatewayChip .dash2-gw-dot');
+    if (!lbl) return;
+    const active = myGateways.find((g) => gwIsReady(g) && g.is_active !== false);
+    if (active) {
+      const meta = getGatewayMeta(active.provider);
+      lbl.textContent = `Principal: ${meta.name}`;
+      dot?.classList.remove('warn');
+    } else {
+      lbl.textContent = 'Configurar gateway';
+      dot?.classList.add('warn');
+    }
+  }
+
   function renderNewDashboard() {
     updateGreeting();
-    const periodEvents = filterDashEvents(myEvents);
+    updateDashPrimaryGatewayChip();
 
-    let views = 0, pixGen = 0, pixPaid = 0, revenue = 0;
+    const periodNames = {
+      today: 'Hoje',
+      yesterday: 'Ontem',
+      '7d': 'Últimos 7 dias',
+      '30d': 'Últimos 30 dias',
+      month: 'Este mês',
+      all: 'Todo o período',
+      custom: 'Período personalizado'
+    };
+    if ($('dashPeriodTag')) $('dashPeriodTag').textContent = periodNames[dashPeriod] || 'Hoje';
+
+    const scopedEvents = dashSiteFilterVal === 'all'
+      ? myEvents
+      : myEvents.filter((e) => (e.siteId || e.site_id) === dashSiteFilterVal);
+    const periodEvents = filterDashEvents(scopedEvents);
+
+    let views = 0, clicks = 0, pixGen = 0, pixPaid = 0, revenue = 0;
     periodEvents.forEach((e) => {
       if (e.event_type === 'pageview') views++;
+      else if (e.event_type === 'click') clicks++;
       else if (e.event_type === 'pix_generated') pixGen++;
       else if (e.event_type === 'pix_paid') {
         pixPaid++;
@@ -1134,7 +1173,7 @@
     startOfToday.setHours(0, 0, 0, 0);
     const todayTs = startOfToday.getTime();
     let todayViews = 0;
-    myEvents.forEach((e) => {
+    scopedEvents.forEach((e) => {
       if (e.event_type === 'pageview' && new Date(e.created_at).getTime() >= todayTs) todayViews++;
     });
 
@@ -1145,6 +1184,14 @@
     if ($('dashApprovedRev')) $('dashApprovedRev').textContent = brl(revenue);
     if ($('dashApprovedCount')) $('dashApprovedCount').textContent = String(pixPaid);
     if ($('dashAvgTicket')) $('dashAvgTicket').textContent = brl(avgTicket);
+    if ($('dashPixGenCount')) $('dashPixGenCount').textContent = String(pixGen);
+    if ($('dashSalesProgress')) $('dashSalesProgress').style.width = `${convPctNum}%`;
+    if ($('dashSalesFootTxt')) {
+      $('dashSalesFootTxt').textContent = pixGen > 0
+        ? `${pixPaid} de ${pixGen} PIX confirmados (${convPctNum}% de aprovação)`
+        : 'Aguardando novas vendas no período';
+    }
+
     if ($('dashConvPct')) $('dashConvPct').textContent = `${convPctNum}%`;
     if ($('dashConvSub')) $('dashConvSub').innerHTML = `de <strong>${pixGen}</strong> PIX gerado${pixGen === 1 ? '' : 's'} no período`;
     if ($('dashConvRing')) {
@@ -1154,22 +1201,26 @@
     }
 
     if ($('dashTotalViews')) $('dashTotalViews').textContent = String(views);
+    if ($('dashTotalClicks')) $('dashTotalClicks').textContent = String(clicks);
     if ($('dashTodayViews')) $('dashTodayViews').textContent = String(todayViews);
 
     const visitConv = views > 0 ? `${Math.round((pixPaid / views) * 100)}%` : '0%';
     const viewsPerSale = pixPaid > 0 ? String(Math.max(1, Math.round(views / pixPaid))) : '—';
+    const ctrText = views > 0 ? `CTR ${Math.round((clicks / views) * 100)}%` : 'CTR 0%';
     const publishedLinks = mySites.filter((st) => st.is_published !== false).length;
     if ($('dashVisitConv')) $('dashVisitConv').textContent = visitConv;
     if ($('dashViewsPerSale')) $('dashViewsPerSale').textContent = viewsPerSale;
+    if ($('dashCheckoutRateSub')) $('dashCheckoutRateSub').textContent = ctrText;
     if ($('dashActiveLinks')) $('dashActiveLinks').textContent = String(publishedLinks);
 
     renderDashSalesSpline();
 
-    // Log de Atividade (últimos 20 eventos)
+    // Atividade Recente (últimos 20 eventos)
     const logEl = $('dashActivityLog');
     if (logEl) {
       const siteMap = Object.fromEntries(mySites.map((st) => [st.id || st.siteId, st]));
-      const recent = [...myEvents]
+      const gwLabels = { wiinpay: 'WiinPay', syncpay: 'SyncPay', xyronpay: 'XyronPay', sandbox: 'Teste' };
+      const recent = [...scopedEvents]
         .filter((ev) => ['pix_paid', 'pix_generated', 'pageview'].includes(ev.event_type))
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
         .slice(0, 20);
@@ -1180,6 +1231,7 @@
         logEl.innerHTML = recent.map((ev) => {
           const st = siteMap[ev.siteId || ev.site_id];
           const siteLabel = st?.config?.displayName || (st?.slug ? `/${st.slug}` : 'Link');
+          const gwTag = ev.gateway_provider ? `<span class="dash2-log-gw">${escapeHtml(gwLabels[ev.gateway_provider] || ev.gateway_provider)}</span>` : '';
           const dt = new Date(ev.created_at);
           const hhmm = Number.isFinite(dt.getTime()) ? dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--';
           const ddmm = Number.isFinite(dt.getTime()) ? dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
@@ -1188,7 +1240,7 @@
             return `<div class="dash2-log-item">
               <span class="dash2-log-badge paid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg></span>
               <div class="dash2-log-main">
-                <div class="dash2-log-title paid">PIX Aprovado</div>
+                <div class="dash2-log-title paid">PIX Aprovado ${gwTag}</div>
                 <div class="dash2-log-desc">${escapeHtml(brl(Number(ev.amount || 0)))} · ${escapeHtml(siteLabel)}</div>
               </div>
               <div class="dash2-log-time"><strong>${hhmm}</strong><span>${ddmm}</span></div>
@@ -1198,7 +1250,7 @@
             return `<div class="dash2-log-item">
               <span class="dash2-log-badge pix"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/></svg></span>
               <div class="dash2-log-main">
-                <div class="dash2-log-title pix">PIX Gerado</div>
+                <div class="dash2-log-title pix">PIX Gerado ${gwTag}</div>
                 <div class="dash2-log-desc">${escapeHtml(brl(Number(ev.amount || 0)))} · ${escapeHtml(siteLabel)}</div>
               </div>
               <div class="dash2-log-time"><strong>${hhmm}</strong><span>${ddmm}</span></div>
@@ -1627,12 +1679,18 @@
   };
 
   function populateSiteSelectors() {
+    const opts = mySites.map((st) => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.config?.displayName || st.slug)} (/${escapeHtml(st.slug)})</option>`).join('');
     const mSel = $('metricsSiteFilter');
-    if (!mSel) return;
-    const prevMetricVal = mSel.value || 'all';
-    mSel.innerHTML = '<option value="all">Todos os sites</option>' +
-      mySites.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('');
-    mSel.value = prevMetricVal;
+    if (mSel) {
+      const prevMetricVal = mSel.value || 'all';
+      mSel.innerHTML = '<option value="all">Todos os sites</option>' + opts;
+      mSel.value = prevMetricVal;
+    }
+    const dSel = $('dashSiteFilter');
+    if (dSel) {
+      dSel.innerHTML = '<option value="all">Todos os links</option>' + opts;
+      dSel.value = dashSiteFilterVal;
+    }
   }
 
   function setDirty(flag) {
@@ -2806,6 +2864,7 @@
     const hasActiveReady = myGateways.some((g) => gwIsReady(g) && g.is_active !== false);
     $('dashGatewayAlert')?.classList.toggle('hidden', hasActiveReady);
     $('gatewayWarnBadge')?.classList.toggle('hidden', hasActiveReady);
+    updateDashPrimaryGatewayChip();
   }
 
   function renderGatewaysView() {
