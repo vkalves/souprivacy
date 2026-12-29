@@ -2806,3 +2806,6 @@ tbody tr:last-child td {
     display: none;
   }
 }
+
+.gw-config-btn.primary-connect{background:var(--accent,#ff6b2b);color:#fff;border-color:transparent;font-weight:600}
+.gw-config-btn.primary-connect:hover{filter:brightness(1.08)}

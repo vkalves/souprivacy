@@ -38,6 +38,18 @@
       keyLabel: 'Sua chave API da XyronPay',
       keyPlaceholder: 'Cole aqui sua chave xyp_live_... ou xyp_test_...',
       webhookHint: 'Crie uma chave com permissões charges:write e charges:read, e cadastre a URL de webhook abaixo em XyronPay › Wallet › API › Webhooks (evento charge.paid).'
+    },
+    {
+      provider: 'sandbox',
+      name: 'Gateway de Teste',
+      method: 'Teste',
+      description: 'Aprova todo pagamento em 3 segundos, para testar o fluxo',
+      dashboardUrl: '',
+      keyLabel: 'Tempo para aprovar o PIX (segundos)',
+      keyPlaceholder: 'Ex: 3',
+      isTest: true,
+      defaultKey: '3',
+      webhookHint: 'Nenhuma chave real é necessária. Dica: use "Escolher links" para ativar o Gateway de Teste só no link que você quer testar.'
     }
   ];
 
@@ -2364,7 +2376,7 @@
         provider: meta.provider,
         api_key: srv?.api_key || '',
         has_secret: Boolean(srv?.has_secret),
-        is_active: hasSrvMeta ? srv.is_active !== false : (loc.is_active !== undefined ? Boolean(loc.is_active) : true),
+        is_active: hasSrvMeta ? srv.is_active !== false : (loc.is_active !== undefined ? Boolean(loc.is_active) : !meta.isTest),
         priority: hasSrvMeta && Number.isFinite(Number(srv.priority))
           ? Number(srv.priority)
           : (Number.isFinite(Number(loc.priority)) ? Number(loc.priority) : idx + 1),
@@ -2393,6 +2405,9 @@
   }
 
   function getGatewayLogoSvg(provider) {
+    if (provider === 'sandbox') {
+      return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.8 18.4A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.6L14 9.5V3"/><path d="M8.5 14h7"/></svg>`;
+    }
     if (provider === 'xyronpay') {
       return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14"/><path d="M19 5L5 19"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>`;
     }
@@ -2490,7 +2505,7 @@
       const roleLabel = isPrimarySlot ? 'Principal' : `Reserva ${rank - 1}`;
       let roleSub = 'cobra primeiro';
       if (!hasKey) {
-        roleSub = 'aguardando chave API';
+        roleSub = meta.isTest ? 'clique em Conectar' : 'aguardando chave API';
       } else if (isPaused) {
         roleSub = 'pausado · não cobra';
       } else if (idx === firstActiveIndex) {
@@ -2501,15 +2516,25 @@
 
       const keySuffix = hasKey ? gw.api_key.trim().slice(-4) : '';
       const keyLabelText = meta.needsSecret ? 'Credenciais' : 'Chave';
-      const keyChipHtml = hasKey
-        ? `<button class="gw-chip ok-key" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Alterar chave API">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-            ${keyLabelText} final ${escapeHtml(keySuffix)}
-          </button>`
-        : `<button class="gw-chip warn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Configurar chave API">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            ${meta.needsSecret ? 'Credenciais não configuradas' : 'Chave não configurada'}
-          </button>`;
+      const keyChipHtml = meta.isTest
+        ? (hasKey
+          ? `<button class="gw-chip ok-key" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Ajustar tempo de aprovação">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              Aprova em ${escapeHtml(gw.api_key)}s
+            </button>`
+          : `<button class="gw-chip" type="button" onclick="window.__connectTestGateway()" title="Conectar Gateway de Teste">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 3v6.5L4.8 18.4A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.6L14 9.5V3"/></svg>
+              Pronto para conectar
+            </button>`)
+        : (hasKey
+          ? `<button class="gw-chip ok-key" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Alterar chave API">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+              ${keyLabelText} final ${escapeHtml(keySuffix)}
+            </button>`
+          : `<button class="gw-chip warn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Configurar chave API">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              ${meta.needsSecret ? 'Credenciais não configuradas' : 'Chave não configurada'}
+            </button>`);
 
       const pausedChipHtml = isPaused && hasKey
         ? `<button class="gw-chip warn" type="button" onclick="window.__toggleGatewayActive('${escapeHtml(gw.provider)}')" title="Clique para reativar">Pausado por você</button>`
@@ -2602,13 +2627,15 @@
             </div>
 
             <div class="gw-footer-actions">
-              <a class="gw-square-btn" href="${escapeHtml(meta.dashboardUrl)}" target="_blank" rel="noopener" title="Abrir painel ${escapeHtml(meta.name)}" aria-label="Abrir painel ${escapeHtml(meta.name)}">
+              ${meta.dashboardUrl ? `<a class="gw-square-btn" href="${escapeHtml(meta.dashboardUrl)}" target="_blank" rel="noopener" title="Abrir painel ${escapeHtml(meta.name)}" aria-label="Abrir painel ${escapeHtml(meta.name)}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </a>
-              <button class="gw-config-btn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')">
+              </a>` : ''}
+              ${meta.isTest && !hasKey
+                ? `<button class="gw-config-btn primary-connect" type="button" onclick="window.__connectTestGateway()">Conectar</button>`
+                : `<button class="gw-config-btn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
                 Configurar
-              </button>
+              </button>`}
               <button class="gw-square-btn ${powerCls}" type="button" onclick="window.__toggleGatewayActive('${escapeHtml(gw.provider)}')" title="${escapeHtml(powerTitle)}" aria-label="${escapeHtml(powerTitle)}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
               </button>
@@ -2719,9 +2746,11 @@
     $('gwModalLogo').innerHTML = getGatewayLogoSvg(gw.provider);
 
     const apiInput = $('gwModalApiKey');
-    apiInput.type = 'password';
-    apiInput.value = gw.api_key || '';
+    apiInput.type = meta.isTest ? 'number' : 'password';
+    apiInput.value = gw.api_key || (meta.isTest ? (meta.defaultKey || '3') : '');
     apiInput.placeholder = meta.keyPlaceholder;
+    $('btnToggleGwModalKey')?.classList.toggle('hidden', Boolean(meta.isTest));
+    $('gwModalWebhookUrl')?.closest('.form-group')?.classList.toggle('hidden', Boolean(meta.isTest));
     const keyLabelEl = document.querySelector('label[for="gwModalApiKey"]');
     if (keyLabelEl) keyLabelEl.textContent = meta.keyLabel;
     const secGroup = $('gwSecretGroup');
@@ -2746,6 +2775,30 @@
     applyGatewayModalScope(gw.scope_mode);
 
     $('gatewayConfigModal').classList.remove('hidden');
+  };
+
+  window.__connectTestGateway = async function () {
+    const gw = myGateways.find((g) => g.provider === 'sandbox');
+    if (!gw) return;
+    const payload = {
+      provider: 'sandbox',
+      api_key: gw.api_key || '3',
+      is_active: true,
+      priority: gw.priority || myGateways.length,
+      scope_mode: gw.scope_mode || 'all',
+      site_ids: Array.isArray(gw.site_ids) ? gw.site_ids : []
+    };
+    if (!isDemoMode && awsCfg) {
+      const res = await apiFetch('/api/my/gateway', { method: 'POST', body: payload });
+      if (!res.ok) {
+        toast('Erro ao conectar Gateway de Teste: ' + (res.data?.error || ''), 'error');
+        return;
+      }
+    }
+    Object.assign(gw, payload, { updated_at: new Date().toISOString() });
+    writeGatewayLocalPrefs(myGateways);
+    renderGatewaysView();
+    toast('Gateway de Teste conectado! Suba ele com ↑ para testar seus checkouts.', 'success');
   };
 
   window.__toggleGatewayActive = async function (provider) {
