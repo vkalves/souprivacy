@@ -336,7 +336,7 @@ export async function handler(event) {
 
     // 5. Webhook WiinPay
     if (path === '/api/webhook' && method === 'POST') {
-      const paymentId = String(body.paymentId || body.payment_id || body.id || body.data?.paymentId || '').trim();
+      const paymentId = String(body.paymentId || body.payment_id || body.id || body.data?.paymentId || body.data?.id || '').trim();
       const rawStatus = String(body.status || body.data?.status || body.event || '').toLowerCase();
       const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid'].includes(rawStatus) || body.paid === true;
 

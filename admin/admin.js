@@ -13,13 +13,14 @@
       name: 'WiinPay',
       method: 'PIX',
       description: 'PIX: o dinheiro cai direto na sua conta da WiinPay',
-      dashboardUrl: 'https://app.wiinpay.com.br',
+      dashboardUrl: 'https://wiinpay.com.br',
       keyLabel: 'Sua API Key da WiinPay',
       keyPlaceholder: 'Cole aqui sua api_key da WiinPay'
     }
   ];
 
   let myGateways = [];
+  let gwBackendSupportsMulti = true;
   let editingGatewayProvider = null;
   let gwModalScope = 'all';
   let currentSiteId = null;
@@ -2758,10 +2759,13 @@
   async function loadGateway() {
     const res = await apiFetch('/api/my/gateway');
     if (res.ok) {
+      gwBackendSupportsMulti = Array.isArray(res.data?.gateways);
       myGateways = normalizeGatewaysList(res.data?.gateways, res.data?.api_key || '');
     } else {
+      gwBackendSupportsMulti = true;
       myGateways = normalizeGatewaysList([], '');
     }
+    $('gwBackendSyncAlert')?.classList.toggle('hidden', isDemoMode || gwBackendSupportsMulti);
     renderGatewaysView();
   }
 

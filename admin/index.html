@@ -6,7 +6,7 @@
   <meta name="description" content="Painel administrativo SouPrivacy para gerenciar sites, gateway PIX, métricas em tempo real e usuários.">
   <title>Admin | SouPrivacy</title>
   <link rel="icon" href="/exclusiivip/images/faviconV2.png" type="image/png">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261229d">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261229e">
 </head>
 <body>
 
@@ -828,6 +828,13 @@
               </div>
             </div>
 
+            <div class="alert-banner hidden" id="gwBackendSyncAlert">
+              <div class="alert-banner-left">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                <span>Sua chave <strong>WiinPay</strong> já salva e cobra no servidor normalmente. Para ativar <strong>Pausa</strong>, <strong>Escolher links</strong> e <strong>Fallback</strong> no checkout real, atualize a Lambda na AWS (<code>cd aws &amp;&amp; sam build &amp;&amp; sam deploy</code>).</span>
+              </div>
+            </div>
+
             <div class="gw-cards-grid" id="gatewaysGrid"></div>
           </section>
 
@@ -1094,6 +1101,6 @@
   </div>
 
   <div class="toast" id="adminToast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20261229d"></script>
+  <script src="/admin/admin.js?v=20261229e"></script>
 </body>
 </html>

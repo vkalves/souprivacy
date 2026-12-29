@@ -825,14 +825,17 @@ async function avancarPosPagamento(){
   etapaPagamento = 'extra12';
   txAtual = 'ext_' + Date.now();
   var code = '', errMsg = '';
+  var extraVal = Number(window.__SITE_CONFIG && window.__SITE_CONFIG.postPayment && window.__SITE_CONFIG.postPayment.extraAmount);
+  var extraAmount = (isFinite(extraVal) && extraVal >= 3) ? extraVal : 12.00;
+  var modelName = (window.__SITE_CONFIG && window.__SITE_CONFIG.displayName) || 'Criadora VIP';
   try{
     var r = await fetch('/api/pix', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        amount: 12.00,
+        amount: extraAmount,
         plano: 'extra12',
-        description: 'Gabizinha Costa — Etapa Final (' + entregaEscolhida + ')',
+        description: modelName + ' — Etapa Final (' + entregaEscolhida + ')',
         external_id: txAtual
       })
     });
@@ -855,7 +858,7 @@ async function avancarPosPagamento(){
   }
 
   document.getElementById('chkPixPlano').textContent = 'Liberação de Acesso';
-  document.getElementById('chkPixPreco').textContent = brl(12.00);
+  document.getElementById('chkPixPreco').textContent = brl(extraAmount);
   document.getElementById('chkPago').style.display = 'none';
   document.getElementById('chkForm').style.display = '';
   document.getElementById('chkPixCode').value = code;
@@ -921,13 +924,14 @@ async function iniciarPagamentoPix(){
   txAtual='sub_'+Date.now();
   var code='', errMsg='';
   try{
+    var modelName = (window.__SITE_CONFIG && window.__SITE_CONFIG.displayName) || 'Criadora VIP';
     var r=await fetch('/api/pix',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
         amount:p.preco,
         plano:planoAtual,
-        description:'Gabizinha Costa — '+p.label,
+        description:modelName+' — '+p.label,
         external_id:txAtual
       })
     });
