@@ -2409,7 +2409,7 @@
       return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.8 18.4A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.6L14 9.5V3"/><path d="M8.5 14h7"/></svg>`;
     }
     if (provider === 'xyronpay') {
-      return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14"/><path d="M19 5L5 19"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>`;
+      return `<img class="gw-logo-cover" src="assets/logo-xyronpay.png?v=20261229k" alt="XyronPay">`;
     }
     if (provider === 'syncpay') {
       return `<img src="assets/logo-syncpay.jpg?v=20261229j" alt="SyncPay">`;
