@@ -185,19 +185,20 @@ export async function handler(event) {
       return json(200, { ok: true });
     }
 
-    // 4. Criar PIX (WiinPay)
+    // 4. Criar PIX (Multi-gateway com ordem de cobrança e fallback — atualmente WiinPay)
     if (path === '/api/pix' && method === 'POST') {
       const planoKey = String(body.plano || '').trim();
       const slug = String(body.slug || '').trim().toLowerCase();
       const envKeyName = slug ? `WIINPAY_KEY_${slug.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` : '';
       const folderApiKey = (envKeyName && process.env[envKeyName]) ||
         (Object.prototype.hasOwnProperty.call(FOLDER_WIINPAY_KEYS, slug) ? FOLDER_WIINPAY_KEYS[slug] : '');
-      let apiKey = folderApiKey || process.env.WIINPAY_API_KEY || DEFAULT_WIINPAY_KEY;
       let siteId = body.site_id || null;
       let userId = null;
       let amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
         ? PLAN_PRICES[planoKey]
         : Number(body.amount || body.value || 0);
+
+      let candidates = [];
 
       if (slug || siteId) {
         let site = null;
@@ -223,14 +224,39 @@ export async function handler(event) {
           } else if (planoKey && site.config?.plans?.[planoKey]?.price) {
             amount = Number(site.config.plans[planoKey].price);
           }
+
           if (!folderApiKey) {
-            const gw = await ddb.send(new GetCommand({
+            const gwRes = await ddb.send(new QueryCommand({
               TableName: GATEWAYS_TABLE,
-              Key: { userId, provider: 'wiinpay' }
+              KeyConditionExpression: 'userId = :u',
+              ExpressionAttributeValues: { ':u': userId }
             }));
-            if (gw.Item?.api_key) apiKey = gw.Item.api_key;
+            const userGateways = (gwRes.Items || [])
+              .filter((g) => g.api_key && String(g.api_key).trim())
+              .sort((a, b) => Number(a.priority || 99) - Number(b.priority || 99));
+
+            if (userGateways.length > 0) {
+              candidates = userGateways.filter((g) => {
+                if (g.is_active === false) return false;
+                if (g.scope_mode === 'selected') {
+                  const ids = Array.isArray(g.site_ids) ? g.site_ids : [];
+                  return siteId ? ids.includes(siteId) : false;
+                }
+                return true;
+              });
+              if (candidates.length === 0) {
+                return json(400, { error: 'Nenhum gateway PIX ativo para este link.' });
+              }
+            }
           }
         }
+      }
+
+      if (candidates.length === 0) {
+        candidates = [{
+          provider: 'wiinpay',
+          api_key: folderApiKey || process.env.WIINPAY_API_KEY || DEFAULT_WIINPAY_KEY
+        }];
       }
 
       if (!Number.isFinite(amount) || amount < 3) {
@@ -239,27 +265,46 @@ export async function handler(event) {
 
       const host = headers.host || headers.Host || '';
       const webhookUrl = host ? `https://${host}/api/webhook` : undefined;
-      const wpRes = await fetch(WIINPAY_API_URL, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          api_key: apiKey,
-          value: Number(amount.toFixed(2)),
-          name: String(body.name || 'Assinante Privacy').slice(0, 100),
-          email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
-          description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
-          ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
-          metadata: { external_id: body.external_id || `sub_${Date.now()}`, plano: planoKey, slug }
-        })
-      });
 
-      const wpData = await wpRes.json().catch(() => ({}));
-      if (!wpRes.ok || !wpData?.data?.qr_code) {
-        return json(wpRes.status || 502, { error: wpData?.error?.message || 'Erro ao gerar PIX na WiinPay.' });
+      let chosenProvider = null;
+      let wpData = null;
+      let lastErrStatus = 502;
+      let lastErrMsg = 'Erro ao gerar PIX no gateway.';
+
+      for (const gw of candidates) {
+        const provider = String(gw.provider || 'wiinpay').toLowerCase();
+        if (provider !== 'wiinpay') continue;
+
+        const wpRes = await fetch(WIINPAY_API_URL, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            api_key: gw.api_key,
+            value: Number(amount.toFixed(2)),
+            name: String(body.name || 'Assinante Privacy').slice(0, 100),
+            email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
+            description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
+            ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
+            metadata: { external_id: body.external_id || `sub_${Date.now()}`, plano: planoKey, slug, provider }
+          })
+        });
+
+        const parsed = await wpRes.json().catch(() => ({}));
+        if (wpRes.ok && parsed?.data?.qr_code) {
+          chosenProvider = provider;
+          wpData = parsed;
+          break;
+        }
+        lastErrStatus = wpRes.status || 502;
+        lastErrMsg = parsed?.error?.message || parsed?.message || 'Erro ao gerar PIX na WiinPay.';
+      }
+
+      if (!wpData || !chosenProvider) {
+        return json(lastErrStatus, { error: lastErrMsg });
       }
 
       const paymentId = String(wpData.data.paymentId || body.external_id || `wp_${Date.now()}`);
-      memPayments.set(paymentId, { status: 'pending', amount, siteId, userId, plano: planoKey });
+      memPayments.set(paymentId, { status: 'pending', amount, siteId, userId, plano: planoKey, gateway_provider: chosenProvider });
 
       if (siteId && userId) {
         const now = new Date().toISOString();
@@ -273,6 +318,7 @@ export async function handler(event) {
             plan_key: planoKey || null,
             amount,
             txId: paymentId,
+            gateway_provider: chosenProvider,
             created_at: now
           }
         }));
@@ -281,6 +327,7 @@ export async function handler(event) {
       return json(200, {
         transaction_id: paymentId,
         paymentId,
+        gateway_provider: chosenProvider,
         pix_copia_cola: wpData.data.qr_code,
         qr_code: wpData.data.qr_code,
         status: 'pending'
@@ -318,6 +365,7 @@ export async function handler(event) {
               plan_key: gen.plan_key || null,
               amount: gen.amount || 0,
               txId: paymentId,
+              gateway_provider: gen.gateway_provider || 'wiinpay',
               created_at: now
             }
           }));
@@ -408,29 +456,87 @@ export async function handler(event) {
       return json(200, { site: { id: item.siteId, user_id: item.userId, ...item } });
     }
 
-    // Meu Gateway (WiinPay)
+    // Meus Gateways (Multi-gateway com ordem de cobrança, pausa e roteamento por link)
     if (path === '/api/my/gateway' && method === 'GET') {
-      const r = await ddb.send(new GetCommand({
+      const r = await ddb.send(new QueryCommand({
         TableName: GATEWAYS_TABLE,
-        Key: { userId: profile.userId, provider: 'wiinpay' }
+        KeyConditionExpression: 'userId = :u',
+        ExpressionAttributeValues: { ':u': profile.userId }
       }));
-      return json(200, { api_key: r.Item?.api_key || '' });
+      const gateways = (r.Items || [])
+        .map((g, idx) => ({
+          provider: g.provider,
+          api_key: g.api_key || '',
+          is_active: g.is_active !== false,
+          priority: Number.isFinite(Number(g.priority)) ? Number(g.priority) : idx + 1,
+          scope_mode: g.scope_mode === 'selected' ? 'selected' : 'all',
+          site_ids: Array.isArray(g.site_ids) ? g.site_ids : [],
+          updated_at: g.updated_at || null
+        }))
+        .sort((a, b) => a.priority - b.priority);
+      const wiinpay = gateways.find((g) => g.provider === 'wiinpay');
+      return json(200, {
+        api_key: wiinpay?.api_key || '',
+        gateways
+      });
     }
 
     if (path === '/api/my/gateway' && method === 'POST') {
-      const apiKey = String(body.api_key || '').trim();
-      if (!apiKey) return json(400, { error: 'API Key obrigatória.' });
-      await ddb.send(new PutCommand({
-        TableName: GATEWAYS_TABLE,
-        Item: {
-          userId: profile.userId,
-          provider: 'wiinpay',
-          api_key: apiKey,
-          is_active: true,
-          updated_at: new Date().toISOString()
+      const ALLOWED_PROVIDERS = ['wiinpay'];
+
+      if (body.action === 'reorder' && Array.isArray(body.order)) {
+        const order = body.order.map((p) => String(p || '').trim().toLowerCase()).filter((p) => ALLOWED_PROVIDERS.includes(p));
+        const existingRes = await ddb.send(new QueryCommand({
+          TableName: GATEWAYS_TABLE,
+          KeyConditionExpression: 'userId = :u',
+          ExpressionAttributeValues: { ':u': profile.userId }
+        }));
+        const byProvider = Object.fromEntries((existingRes.Items || []).map((i) => [i.provider, i]));
+        const now = new Date().toISOString();
+        for (let i = 0; i < order.length; i++) {
+          const prov = order[i];
+          const cur = byProvider[prov];
+          if (!cur) continue;
+          await ddb.send(new PutCommand({
+            TableName: GATEWAYS_TABLE,
+            Item: { ...cur, priority: i + 1, updated_at: now }
+          }));
         }
+        return json(200, { ok: true });
+      }
+
+      const provider = String(body.provider || 'wiinpay').trim().toLowerCase();
+      if (!ALLOWED_PROVIDERS.includes(provider)) {
+        return json(400, { error: 'Gateway não suportado no momento.' });
+      }
+
+      const existing = await ddb.send(new GetCommand({
+        TableName: GATEWAYS_TABLE,
+        Key: { userId: profile.userId, provider }
       }));
-      return json(200, { ok: true });
+      const prev = existing.Item || {};
+      const apiKey = body.api_key !== undefined ? String(body.api_key || '').trim() : String(prev.api_key || '').trim();
+      if (!apiKey) return json(400, { error: 'API Key obrigatória.' });
+
+      const isActive = body.is_active !== undefined ? Boolean(body.is_active) : (prev.is_active !== false);
+      const priority = Number.isFinite(Number(body.priority)) ? Number(body.priority) : (Number(prev.priority) || 1);
+      const scopeMode = body.scope_mode === 'selected' ? 'selected' : (body.scope_mode === 'all' ? 'all' : (prev.scope_mode || 'all'));
+      const siteIds = Array.isArray(body.site_ids)
+        ? body.site_ids.map((id) => String(id)).filter(Boolean)
+        : (Array.isArray(prev.site_ids) ? prev.site_ids : []);
+
+      const item = {
+        userId: profile.userId,
+        provider,
+        api_key: apiKey,
+        is_active: isActive,
+        priority,
+        scope_mode: scopeMode,
+        site_ids: siteIds,
+        updated_at: new Date().toISOString()
+      };
+      await ddb.send(new PutCommand({ TableName: GATEWAYS_TABLE, Item: item }));
+      return json(200, { ok: true, gateway: item });
     }
 
     // Minhas Métricas

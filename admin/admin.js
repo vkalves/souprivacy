@@ -7,7 +7,21 @@
   let profile = null;
   let mySites = [];
   let myEvents = [];
-  let myGatewayKey = '';
+  const GATEWAY_CATALOG = [
+    {
+      provider: 'wiinpay',
+      name: 'WiinPay',
+      method: 'PIX',
+      description: 'PIX: o dinheiro cai direto na sua conta da WiinPay',
+      dashboardUrl: 'https://app.wiinpay.com.br',
+      keyLabel: 'Sua API Key da WiinPay',
+      keyPlaceholder: 'Cole aqui sua api_key da WiinPay'
+    }
+  ];
+
+  let myGateways = [];
+  let editingGatewayProvider = null;
+  let gwModalScope = 'all';
   let currentSiteId = null;
   let editorPosts = [];
   let editorMedia = [];
@@ -139,8 +153,9 @@
       if (e.target === $('adminModal')) closeModal();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('adminModal').classList.contains('hidden')) {
-        closeModal();
+      if (e.key === 'Escape') {
+        if (!$('adminModal').classList.contains('hidden')) closeModal();
+        if (!$('gatewayConfigModal')?.classList.contains('hidden')) closeGatewayModal();
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && activeView === 'builder') {
         e.preventDefault();
@@ -707,7 +722,15 @@
     }
     myEvents.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-    myGatewayKey = 'wp_demo_live_9f8a7c6b5e4d3c2b1a';
+    myGateways = [{
+      provider: 'wiinpay',
+      api_key: 'wp_demo_live_9f8a7c6b5e4d3c2b1a',
+      is_active: true,
+      priority: 1,
+      scope_mode: 'all',
+      site_ids: [],
+      updated_at: new Date().toISOString()
+    }];
 
     adminUsersCache = [
       { id: 'demo-admin', full_name: 'Valdick Alves', email: 'valdickalves19@gmail.com', role: 'admin', status: 'approved', created_at: new Date(now - dayMs * 30).toISOString() },
@@ -727,15 +750,12 @@
     $('demoBanner')?.classList.remove('hidden');
     bootAppShell();
 
-    $('gwApiKey').value = myGatewayKey;
-    $('gwWebhookUrl').value = `${window.location.origin}/api/webhook`;
-    updateGatewayUIState();
-
     renderDashboardSites();
     renderLinksView();
     populateSiteSelectors();
     startNewSite();
     renderMetrics();
+    renderGatewaysView();
     renderAdminPanel();
 
     toast('Modo Demonstração ativo — explore todos os recursos livremente!', 'info');
@@ -824,6 +844,7 @@
     });
 
     if (view === 'links') renderLinksView();
+    if (view === 'gateway') renderGatewaysView();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2268,71 +2289,591 @@
     await loadSites();
   }
 
-  // ---------- Gateway (WiinPay) ----------
-  function updateGatewayUIState() {
-    const hasKey = Boolean(myGatewayKey && myGatewayKey.trim().length > 0);
-    const pill = $('gwStatusPill');
-    if (pill) {
-      pill.className = `status-pill ${hasKey ? 'approved' : 'pending'}`;
-      pill.textContent = hasKey ? 'Configurado' : 'Não configurado';
-    }
-    $('dashGatewayAlert')?.classList.toggle('hidden', hasKey);
-    $('gatewayWarnBadge')?.classList.toggle('hidden', hasKey);
+  // ---------- Gateways (Ordem de Cobrança — Multi-Gateway Ready) ----------
+  function getWebhookUrl() {
+    return `${awsCfg?.apiBase || window.location.origin}/api/webhook`;
   }
 
-  async function loadGateway() {
-    $('gwWebhookUrl').value = `${awsCfg?.apiBase || window.location.origin}/api/webhook`;
-    const res = await apiFetch('/api/my/gateway');
-    if (res.ok && res.data?.api_key) {
-      myGatewayKey = res.data.api_key;
-      $('gwApiKey').value = myGatewayKey;
-    } else {
-      myGatewayKey = '';
+  function gwPrefsStorageKey() {
+    const uid = profile?.userId || profile?.id || 'default';
+    return `sp_gw_prefs_${uid}`;
+  }
+
+  function readGatewayLocalPrefs() {
+    try {
+      return JSON.parse(localStorage.getItem(gwPrefsStorageKey()) || '{}') || {};
+    } catch {
+      return {};
     }
+  }
+
+  function writeGatewayLocalPrefs(gateways) {
+    try {
+      const map = {};
+      gateways.forEach((g) => {
+        map[g.provider] = {
+          is_active: g.is_active !== false,
+          priority: g.priority || 1,
+          scope_mode: g.scope_mode === 'selected' ? 'selected' : 'all',
+          site_ids: Array.isArray(g.site_ids) ? g.site_ids : []
+        };
+      });
+      localStorage.setItem(gwPrefsStorageKey(), JSON.stringify(map));
+    } catch {}
+  }
+
+  function normalizeGatewaysList(serverGateways, legacyWiinpayKey) {
+    const localPrefs = readGatewayLocalPrefs();
+    const byProvider = {};
+    if (Array.isArray(serverGateways)) {
+      serverGateways.forEach((g) => {
+        if (g?.provider) byProvider[g.provider] = g;
+      });
+    } else if (legacyWiinpayKey) {
+      byProvider.wiinpay = { provider: 'wiinpay', api_key: legacyWiinpayKey };
+    }
+
+    const list = GATEWAY_CATALOG.map((meta, idx) => {
+      const srv = byProvider[meta.provider];
+      const loc = localPrefs[meta.provider] || {};
+      const hasSrvMeta = Boolean(srv && srv.scope_mode !== undefined);
+      return {
+        provider: meta.provider,
+        api_key: srv?.api_key || '',
+        is_active: hasSrvMeta ? srv.is_active !== false : (loc.is_active !== undefined ? Boolean(loc.is_active) : true),
+        priority: hasSrvMeta && Number.isFinite(Number(srv.priority))
+          ? Number(srv.priority)
+          : (Number.isFinite(Number(loc.priority)) ? Number(loc.priority) : idx + 1),
+        scope_mode: hasSrvMeta
+          ? (srv.scope_mode === 'selected' ? 'selected' : 'all')
+          : (loc.scope_mode === 'selected' ? 'selected' : 'all'),
+        site_ids: hasSrvMeta
+          ? (Array.isArray(srv.site_ids) ? srv.site_ids : [])
+          : (Array.isArray(loc.site_ids) ? loc.site_ids : []),
+        updated_at: srv?.updated_at || null
+      };
+    });
+
+    list.sort((a, b) => a.priority - b.priority);
+    list.forEach((g, i) => { g.priority = i + 1; });
+    return list;
+  }
+
+  function getGatewayMeta(provider) {
+    return GATEWAY_CATALOG.find((c) => c.provider === provider) || GATEWAY_CATALOG[0];
+  }
+
+  function getGatewayLogoSvg(provider) {
+    return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/><path d="M12 7v10"/><path d="M14.5 9.5a2.2 2.2 0 0 0-2.5-1.5c-1.4 0-2.3.7-2.3 1.8 0 1.2 1 1.6 2.4 2 1.4.4 2.4.9 2.4 2.1 0 1.2-1 2.1-2.6 2.1-1.2 0-2.2-.5-2.6-1.4"/></svg>`;
+  }
+
+  function computeGatewayStats(gw) {
+    const allowedIds = gw.scope_mode === 'selected' && Array.isArray(gw.site_ids) ? new Set(gw.site_ids) : null;
+    let genCount = 0;
+    let paidCount = 0;
+    let revenue = 0;
+    let lastSaleTs = 0;
+
+    // Build 14-day sparkline buckets
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * 86400000);
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      days.push({ key, label, paid: 0, rev: 0 });
+    }
+    const byDay = Object.fromEntries(days.map((d) => [d.key, d]));
+
+    myEvents.forEach((ev) => {
+      const evProv = ev.gateway_provider || 'wiinpay';
+      if (evProv !== gw.provider) return;
+      const sid = ev.siteId || ev.site_id;
+      if (allowedIds && sid && !allowedIds.has(sid)) return;
+
+      if (ev.event_type === 'pix_generated') {
+        genCount++;
+      } else if (ev.event_type === 'pix_paid') {
+        const amt = Number(ev.amount || 0);
+        paidCount++;
+        revenue += amt;
+        const ts = new Date(ev.created_at).getTime();
+        if (Number.isFinite(ts) && ts > lastSaleTs) lastSaleTs = ts;
+        const dayKey = String(ev.created_at || '').slice(0, 10);
+        if (byDay[dayKey]) {
+          byDay[dayKey].paid += 1;
+          byDay[dayKey].rev += amt;
+        }
+      }
+    });
+
+    let lastSaleText = 'sem venda';
+    if (lastSaleTs > 0) {
+      const dt = new Date(lastSaleTs);
+      const dd = dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      const hh = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      lastSaleText = `${dd}, ${hh}`;
+    }
+
+    return {
+      genCount,
+      paidCount,
+      revenue,
+      conversion: pct(paidCount, genCount),
+      lastSaleText,
+      hasSales: paidCount > 0,
+      spark14: days
+    };
+  }
+
+  function updateGatewayUIState() {
+    const hasActiveReady = myGateways.some((g) => g.api_key && g.api_key.trim().length > 0 && g.is_active !== false);
+    $('dashGatewayAlert')?.classList.toggle('hidden', hasActiveReady);
+    $('gatewayWarnBadge')?.classList.toggle('hidden', hasActiveReady);
+  }
+
+  function renderGatewaysView() {
     updateGatewayUIState();
+    const grid = $('gatewaysGrid');
+    if (!grid) return;
+
+    if (myGateways.length === 0) {
+      myGateways = normalizeGatewaysList([], '');
+    }
+
+    const firstActiveIndex = myGateways.findIndex((g) => g.api_key && g.is_active !== false);
+
+    const cardsHtml = myGateways.map((gw, idx) => {
+      const meta = getGatewayMeta(gw.provider);
+      const rank = idx + 1;
+      const isPrimarySlot = rank === 1;
+      const hasKey = Boolean(gw.api_key && gw.api_key.trim().length > 0);
+      const isPaused = gw.is_active === false;
+      const stats = computeGatewayStats(gw);
+
+      const roleLabel = isPrimarySlot ? 'Principal' : `Reserva ${rank - 1}`;
+      let roleSub = 'cobra primeiro';
+      if (!hasKey) {
+        roleSub = 'aguardando chave API';
+      } else if (isPaused) {
+        roleSub = 'pausado · não cobra';
+      } else if (idx === firstActiveIndex) {
+        roleSub = 'cobra primeiro';
+      } else {
+        roleSub = `assume se o ${rank - 1} falhar`;
+      }
+
+      const keySuffix = hasKey ? gw.api_key.trim().slice(-4) : '';
+      const keyChipHtml = hasKey
+        ? `<button class="gw-chip ok-key" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Alterar chave API">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+            Chave final ${escapeHtml(keySuffix)}
+          </button>`
+        : `<button class="gw-chip warn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Configurar chave API">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            Chave não configurada
+          </button>`;
+
+      const pausedChipHtml = isPaused && hasKey
+        ? `<button class="gw-chip warn" type="button" onclick="window.__toggleGatewayActive('${escapeHtml(gw.provider)}')" title="Clique para reativar">Pausado por você</button>`
+        : '';
+
+      const selectedCount = Array.isArray(gw.site_ids) ? gw.site_ids.length : 0;
+      const scopeLabel = gw.scope_mode === 'selected'
+        ? (selectedCount > 0 ? `${selectedCount} link${selectedCount === 1 ? '' : 's'}` : 'Nenhum link')
+        : 'Todos os links';
+      const scopeChipHtml = `<button class="gw-chip" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Escolher em quais links este gateway cobra">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+        ${escapeHtml(scopeLabel)}
+      </button>`;
+
+      const maxSpark = Math.max(1, ...stats.spark14.map((d) => d.paid));
+      const sparkBarsHtml = stats.spark14.map((d) => {
+        const hasVal = d.paid > 0;
+        const hPx = hasVal ? Math.max(7, Math.round((d.paid / maxSpark) * 28)) : 3;
+        const tip = `${d.label}: ${d.paid} paga${d.paid === 1 ? '' : 's'} (${brl(d.rev)})`;
+        return `<div class="gw-spark-bar ${hasVal ? 'has-val' : ''} ${isPaused ? 'paused' : ''}" style="height:${hPx}px" title="${escapeHtml(tip)}"></div>`;
+      }).join('');
+
+      const canMoveUp = idx > 0;
+      const canMoveDown = idx < myGateways.length - 1;
+      const powerCls = hasKey ? (isPaused ? 'power-off' : 'power-on') : '';
+      const powerTitle = !hasKey
+        ? 'Configure a chave primeiro'
+        : (isPaused ? 'Ativar gateway' : 'Pausar gateway');
+
+      return `
+        <article class="gw-card ${isPrimarySlot ? 'is-primary' : ''} ${hasKey ? 'is-ready' : ''} ${isPaused ? 'is-paused' : ''}">
+          <div class="gw-card-top">
+            <div class="gw-rank-wrap">
+              <div class="gw-rank-num">${rank}</div>
+              <div class="gw-rank-meta">
+                <span class="gw-role-pill ${isPrimarySlot ? 'primary' : ''}">${roleLabel}</span>
+                <span class="gw-role-sub">${roleSub}</span>
+              </div>
+            </div>
+            <span class="gw-method-tag">${escapeHtml(meta.method)}</span>
+          </div>
+
+          <div class="gw-identity">
+            <div class="gw-logo">${getGatewayLogoSvg(gw.provider)}</div>
+            <div style="min-width:0">
+              <div class="gw-name">${escapeHtml(meta.name)}</div>
+              <div class="gw-desc">${escapeHtml(meta.description)}</div>
+            </div>
+          </div>
+
+          <div class="gw-chips">
+            ${pausedChipHtml}
+            ${keyChipHtml}
+            ${scopeChipHtml}
+          </div>
+
+          <div class="gw-divider"></div>
+
+          <div class="gw-stats-grid">
+            <div>
+              <div class="gw-stat-kicker">Recebido</div>
+              <div class="gw-stat-val">${brl(stats.revenue)}</div>
+              <div class="gw-stat-sub">${stats.paidCount} ${stats.paidCount === 1 ? 'paga' : 'pagas'}</div>
+            </div>
+            <div>
+              <div class="gw-stat-kicker">Conversão</div>
+              <div class="gw-stat-val">${stats.conversion}</div>
+              <div class="gw-stat-sub">${stats.genCount} gerado${stats.genCount === 1 ? '' : 's'}</div>
+            </div>
+            <div>
+              <div class="gw-stat-kicker">Última venda</div>
+              <div class="gw-stat-val ${stats.hasSales ? '' : 'muted'}">${escapeHtml(stats.lastSaleText)}</div>
+              <div class="gw-stat-sub">${stats.hasSales ? `ticket ${brl(stats.revenue / stats.paidCount)}` : 'aguardando'}</div>
+            </div>
+          </div>
+
+          <div class="gw-spark-row">
+            <span class="gw-spark-label">Últimos 14 dias</span>
+            <div class="gw-spark-bars">${sparkBarsHtml}</div>
+          </div>
+
+          <div class="gw-card-footer">
+            <div class="gw-order-group" title="Alterar ordem de prioridade">
+              <button class="gw-order-btn" type="button" onclick="window.__moveGatewayOrder('${escapeHtml(gw.provider)}', -1)" ${canMoveUp ? '' : 'disabled'} aria-label="Subir prioridade">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m18 15-6-6-6 6"/></svg>
+              </button>
+              <button class="gw-order-btn" type="button" onclick="window.__moveGatewayOrder('${escapeHtml(gw.provider)}', 1)" ${canMoveDown ? '' : 'disabled'} aria-label="Descer prioridade">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+
+            <div class="gw-footer-actions">
+              <a class="gw-square-btn" href="${escapeHtml(meta.dashboardUrl)}" target="_blank" rel="noopener" title="Abrir painel ${escapeHtml(meta.name)}" aria-label="Abrir painel ${escapeHtml(meta.name)}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+              <button class="gw-config-btn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                Configurar
+              </button>
+              <button class="gw-square-btn ${powerCls}" type="button" onclick="window.__toggleGatewayActive('${escapeHtml(gw.provider)}')" title="${escapeHtml(powerTitle)}" aria-label="${escapeHtml(powerTitle)}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+
+    const nextRank = myGateways.length + 1;
+    const reserveSlotHtml = `
+      <div class="gw-slot-card">
+        <div class="gw-card-top" style="margin-bottom:0">
+          <div class="gw-rank-wrap">
+            <div class="gw-rank-num">${nextRank}</div>
+            <div class="gw-rank-meta">
+              <span class="gw-role-pill">Reserva ${nextRank - 1}</span>
+              <span class="gw-role-sub">assume se o ${nextRank - 1} falhar</span>
+            </div>
+          </div>
+          <span class="gw-method-tag">PIX</span>
+        </div>
+
+        <div class="gw-slot-center">
+          <div class="gw-slot-plus">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </div>
+          <div class="gw-slot-title">Novos gateways em breve</div>
+          <div class="gw-slot-desc">Outros gateways PIX serão liberados aqui para funcionar como reserva automática (fallback) na sua ordem de cobrança.</div>
+        </div>
+
+        <div style="text-align:center">
+          <span class="status-pill neutral">Arquitetura multi-gateway pronta</span>
+        </div>
+      </div>`;
+
+    grid.innerHTML = cardsHtml + reserveSlotHtml;
+  }
+
+  function renderGatewayModalChecklist(selectedIds) {
+    const wrap = $('gwLinksChecklist');
+    if (!wrap) return;
+    const selectedSet = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+
+    if (mySites.length === 0) {
+      wrap.innerHTML = '<div class="form-hint" style="padding:10px 4px">Nenhum link criado ainda. Crie um link em "Criar Novo Link" ou mantenha "Todos os links".</div>';
+      updateGatewayScopeCount();
+      return;
+    }
+
+    wrap.innerHTML = mySites.map((s) => {
+      const name = s.config?.displayName || s.slug;
+      const avatar = s.config?.avatarUrl || '/exclusiivip/images/perfil.webp';
+      const checked = selectedSet.has(s.id) ? 'checked' : '';
+      const isPub = s.is_published !== false;
+      return `
+        <label class="gw-link-check-item">
+          <input type="checkbox" data-gw-site="${escapeHtml(s.id)}" ${checked}>
+          <img class="gw-link-check-av" src="${escapeHtml(avatar)}" alt="">
+          <div class="gw-link-check-meta">
+            <div class="gw-link-check-name">${escapeHtml(name)}</div>
+            <div class="gw-link-check-slug">souprivacy.com/${escapeHtml(s.slug)}</div>
+          </div>
+          <span class="status-pill ${isPub ? 'approved' : 'pending'}">${isPub ? 'Publicado' : 'Rascunho'}</span>
+        </label>`;
+    }).join('');
+    updateGatewayScopeCount();
+  }
+
+  function updateGatewayScopeCount() {
+    const checks = Array.from(document.querySelectorAll('#gwLinksChecklist input[type="checkbox"]'));
+    const checkedCount = checks.filter((c) => c.checked).length;
+    const el = $('gwScopeSelectedCount');
+    if (el) {
+      el.textContent = checks.length === 0
+        ? 'Nenhum link criado ainda.'
+        : `${checkedCount} de ${checks.length} link${checks.length === 1 ? '' : 's'} selecionado${checkedCount === 1 ? '' : 's'}`;
+    }
+    const toggleBtn = $('btnGwSelectAllLinks');
+    if (toggleBtn) {
+      toggleBtn.textContent = checks.length > 0 && checkedCount === checks.length ? 'Desmarcar todos' : 'Marcar todos';
+    }
+  }
+
+  function applyGatewayModalScope(scope) {
+    gwModalScope = scope === 'selected' ? 'selected' : 'all';
+    document.querySelectorAll('#gwScopeSwitch .gw-scope-btn').forEach((b) => {
+      const active = b.dataset.scope === gwModalScope;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-checked', String(active));
+    });
+    $('gwScopeNoteAll')?.classList.toggle('hidden', gwModalScope !== 'all');
+    $('gwScopeLinksWrap')?.classList.toggle('hidden', gwModalScope !== 'selected');
+  }
+
+  function closeGatewayModal() {
+    $('gatewayConfigModal')?.classList.add('hidden');
+    editingGatewayProvider = null;
+  }
+
+  window.__openGatewayModal = function (provider) {
+    const gw = myGateways.find((g) => g.provider === provider) || myGateways[0];
+    if (!gw) return;
+    const meta = getGatewayMeta(gw.provider);
+    editingGatewayProvider = gw.provider;
+
+    $('gwModalTitle').textContent = `Editar ${meta.name}`;
+    $('gwModalSub').textContent = 'Configure sua chave API e escolha em quais links ela recebe';
+    $('gwModalLogo').innerHTML = getGatewayLogoSvg(gw.provider);
+
+    const apiInput = $('gwModalApiKey');
+    apiInput.type = 'password';
+    apiInput.value = gw.api_key || '';
+    apiInput.placeholder = meta.keyPlaceholder;
+    $('gwModalWebhookUrl').value = getWebhookUrl();
+    $('gwModalKeyHint').textContent = gw.api_key
+      ? `Chave atual termina em ····${gw.api_key.slice(-4)}. A posição na ordem de cobrança muda pelas setas do cartão.`
+      : 'O dinheiro cai diretamente na sua conta da WiinPay. A posição na ordem de cobrança muda pelas setas do cartão.';
+
+    $('gwModalActive').checked = gw.is_active !== false;
+    renderGatewayModalChecklist(gw.site_ids);
+    applyGatewayModalScope(gw.scope_mode);
+
+    $('gatewayConfigModal').classList.remove('hidden');
+  };
+
+  window.__toggleGatewayActive = async function (provider) {
+    const gw = myGateways.find((g) => g.provider === provider);
+    if (!gw) return;
+    if (!gw.api_key || !gw.api_key.trim()) {
+      toast('Configure sua API Key primeiro para ativar o gateway.', 'warning');
+      window.__openGatewayModal(provider);
+      return;
+    }
+    const nextActive = gw.is_active === false;
+    gw.is_active = nextActive;
+    writeGatewayLocalPrefs(myGateways);
+    renderGatewaysView();
+
+    if (!isDemoMode && awsCfg) {
+      const res = await apiFetch('/api/my/gateway', {
+        method: 'POST',
+        body: {
+          provider: gw.provider,
+          api_key: gw.api_key,
+          is_active: gw.is_active,
+          priority: gw.priority,
+          scope_mode: gw.scope_mode,
+          site_ids: gw.site_ids
+        }
+      });
+      if (!res.ok) {
+        gw.is_active = !nextActive;
+        writeGatewayLocalPrefs(myGateways);
+        renderGatewaysView();
+        toast('Erro ao atualizar status do gateway.', 'error');
+        return;
+      }
+    }
+
+    const meta = getGatewayMeta(gw.provider);
+    toast(nextActive ? `${meta.name} ativado para novas cobranças PIX!` : `${meta.name} pausado.`, nextActive ? 'success' : 'info');
+  };
+
+  window.__moveGatewayOrder = async function (provider, delta) {
+    const idx = myGateways.findIndex((g) => g.provider === provider);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= myGateways.length) return;
+    const [moved] = myGateways.splice(idx, 1);
+    myGateways.splice(target, 0, moved);
+    myGateways.forEach((g, i) => { g.priority = i + 1; });
+    writeGatewayLocalPrefs(myGateways);
+    renderGatewaysView();
+
+    if (!isDemoMode && awsCfg) {
+      await apiFetch('/api/my/gateway', {
+        method: 'POST',
+        body: { action: 'reorder', order: myGateways.map((g) => g.provider) }
+      }).catch(() => {});
+    }
+    toast('Ordem de cobrança atualizada!', 'success');
+  };
+
+  async function loadGateway() {
+    const res = await apiFetch('/api/my/gateway');
+    if (res.ok) {
+      myGateways = normalizeGatewaysList(res.data?.gateways, res.data?.api_key || '');
+    } else {
+      myGateways = normalizeGatewaysList([], '');
+    }
+    renderGatewaysView();
+  }
+
+  function openGatewayGuideModal() {
+    openModal({
+      title: 'Como configurar a WiinPay',
+      bodyHtml: `
+        <div class="step-list" style="margin-top:4px">
+          <div class="step-item">
+            <span class="step-num">1</span>
+            <div>Acesse sua conta na <strong>WiinPay</strong> e vá até a área de <strong>Credenciais / API</strong>.</div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">2</span>
+            <div>Copie sua <code>api_key</code> ativa, clique em <strong>Configurar</strong> no cartão da WiinPay e cole a chave.</div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">3</span>
+            <div>Escolha se ela deve cobrar em <strong>Todos os links</strong> ou apenas em links específicos.</div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">4</span>
+            <div>O webhook (<code>${escapeHtml(getWebhookUrl())}</code>) é enviado automaticamente a cada PIX criado e confirma vendas em tempo real.</div>
+          </div>
+        </div>`,
+      actions: [
+        { label: 'Copiar Webhook', className: 'btn btn-secondary btn-sm', close: false, onClick: () => window.__copyLink(getWebhookUrl()) },
+        { label: 'Entendi', className: 'btn btn-primary btn-sm' }
+      ]
+    });
   }
 
   function setupGatewayEvents() {
     if (setupGatewayEvents._done) return;
     setupGatewayEvents._done = true;
 
-    $('btnToggleGwKey')?.addEventListener('click', () => {
-      const inp = $('gwApiKey');
+    $('btnCopyWebhook')?.addEventListener('click', () => window.__copyLink(getWebhookUrl()));
+    $('btnModalCopyWebhook')?.addEventListener('click', () => window.__copyLink(getWebhookUrl()));
+    $('btnGatewayGuide')?.addEventListener('click', openGatewayGuideModal);
+
+    $('gwModalCloseBtn')?.addEventListener('click', closeGatewayModal);
+    $('gwModalCancelBtn')?.addEventListener('click', closeGatewayModal);
+    $('gatewayConfigModal')?.addEventListener('click', (e) => {
+      if (e.target === $('gatewayConfigModal')) closeGatewayModal();
+    });
+
+    $('btnToggleGwModalKey')?.addEventListener('click', () => {
+      const inp = $('gwModalApiKey');
       inp.type = inp.type === 'password' ? 'text' : 'password';
     });
 
-    $('btnCopyWebhook')?.addEventListener('click', () => {
-      const val = $('gwWebhookUrl').value;
-      navigator.clipboard?.writeText(val)
-        .then(() => toast('URL do Webhook copiada!', 'success'))
-        .catch(() => toast(val));
+    document.querySelectorAll('#gwScopeSwitch .gw-scope-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyGatewayModalScope(btn.dataset.scope));
     });
 
-    $('btnSaveGateway').addEventListener('click', async () => {
-      const apiKey = $('gwApiKey').value.trim();
+    $('gwLinksChecklist')?.addEventListener('change', updateGatewayScopeCount);
+    $('btnGwSelectAllLinks')?.addEventListener('click', () => {
+      const checks = Array.from(document.querySelectorAll('#gwLinksChecklist input[type="checkbox"]'));
+      const allChecked = checks.length > 0 && checks.every((c) => c.checked);
+      checks.forEach((c) => { c.checked = !allChecked; });
+      updateGatewayScopeCount();
+    });
+
+    $('btnSaveGatewayModal')?.addEventListener('click', async () => {
+      const provider = editingGatewayProvider || 'wiinpay';
+      const gw = myGateways.find((g) => g.provider === provider);
+      if (!gw) return;
+
+      const apiKey = $('gwModalApiKey').value.trim();
       if (!apiKey) {
         toast('Cole sua API Key da WiinPay.', 'warning');
+        $('gwModalApiKey').focus();
         return;
       }
-      if (isDemoMode || !awsCfg) {
-        myGatewayKey = apiKey;
-        updateGatewayUIState();
-        toast('Chave WiinPay salva localmente (demo)!', 'success');
+
+      const isActive = $('gwModalActive').checked;
+      const selectedSiteIds = gwModalScope === 'selected'
+        ? Array.from(document.querySelectorAll('#gwLinksChecklist input[type="checkbox"]:checked')).map((c) => c.dataset.gwSite)
+        : [];
+
+      if (gwModalScope === 'selected' && mySites.length > 0 && selectedSiteIds.length === 0) {
+        toast('Selecione pelo menos um link ou escolha "Todos os links".', 'warning');
         return;
       }
-      const btn = $('btnSaveGateway');
-      btn.disabled = true;
-      btn.textContent = 'Salvando...';
-      const res = await apiFetch('/api/my/gateway', { method: 'POST', body: { api_key: apiKey } });
-      btn.disabled = false;
-      btn.textContent = 'Salvar Chave WiinPay';
-      if (!res.ok) {
-        toast('Erro ao salvar gateway: ' + (res.data?.error || ''), 'error');
-      } else {
-        myGatewayKey = apiKey;
-        updateGatewayUIState();
-        toast('Chave WiinPay salva com sucesso!', 'success');
+
+      const payload = {
+        provider,
+        api_key: apiKey,
+        is_active: isActive,
+        priority: gw.priority || 1,
+        scope_mode: gwModalScope,
+        site_ids: selectedSiteIds
+      };
+
+      if (!isDemoMode && awsCfg) {
+        const btn = $('btnSaveGatewayModal');
+        btn.disabled = true;
+        btn.textContent = 'Salvando...';
+        const res = await apiFetch('/api/my/gateway', { method: 'POST', body: payload });
+        btn.disabled = false;
+        btn.textContent = 'Salvar';
+        if (!res.ok) {
+          toast('Erro ao salvar gateway: ' + (res.data?.error || ''), 'error');
+          return;
+        }
       }
+
+      Object.assign(gw, payload, { updated_at: new Date().toISOString() });
+      writeGatewayLocalPrefs(myGateways);
+      renderGatewaysView();
+      closeGatewayModal();
+      toast(`${getGatewayMeta(provider).name} configurado com sucesso!`, 'success');
     });
   }
 
@@ -2340,6 +2881,7 @@
   async function loadMetrics() {
     if (isDemoMode) {
       renderMetrics();
+      renderGatewaysView();
       return;
     }
     const res = await apiFetch('/api/my/metrics');
@@ -2348,6 +2890,7 @@
       renderMetrics();
       renderDashboardSites();
       renderLinksView();
+      renderGatewaysView();
     }
   }
 
