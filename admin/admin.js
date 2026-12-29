@@ -28,6 +28,16 @@
       needsSecret: true,
       secretLabel: 'Client Secret da SyncPay',
       secretPlaceholder: 'Cole aqui seu client_secret da SyncPay'
+    },
+    {
+      provider: 'xyronpay',
+      name: 'XyronPay',
+      method: 'PIX',
+      description: 'PIX: o dinheiro cai direto na sua conta da XyronPay',
+      dashboardUrl: 'https://xyronbot.com.br/wallet?aba=api',
+      keyLabel: 'Sua chave API da XyronPay',
+      keyPlaceholder: 'Cole aqui sua chave xyp_live_... ou xyp_test_...',
+      webhookHint: 'Crie uma chave com permissões charges:write e charges:read, e cadastre a URL de webhook abaixo em XyronPay › Wallet › API › Webhooks (evento charge.paid).'
     }
   ];
 
@@ -2383,6 +2393,9 @@
   }
 
   function getGatewayLogoSvg(provider) {
+    if (provider === 'xyronpay') {
+      return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14"/><path d="M19 5L5 19"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>`;
+    }
     if (provider === 'syncpay') {
       return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3-3"/><path d="M20 15H7l3 3"/></svg>`;
     }
@@ -2722,9 +2735,11 @@
       if (secLabel) secLabel.textContent = meta.secretLabel || 'Client Secret';
     }
     $('gwModalWebhookUrl').value = getWebhookUrl();
-    $('gwModalKeyHint').textContent = gw.api_key
-      ? `Chave atual termina em ····${gw.api_key.slice(-4)}. A posição na ordem de cobrança muda pelas setas do cartão.`
-      : `O dinheiro cai diretamente na sua conta da ${meta.name}. A posição na ordem de cobrança muda pelas setas do cartão.`;
+    $('gwModalKeyHint').textContent = meta.webhookHint
+      ? (gw.api_key ? `Chave atual termina em ····${gw.api_key.slice(-4)}. ${meta.webhookHint}` : meta.webhookHint)
+      : (gw.api_key
+        ? `Chave atual termina em ····${gw.api_key.slice(-4)}. A posição na ordem de cobrança muda pelas setas do cartão.`
+        : `O dinheiro cai diretamente na sua conta da ${meta.name}. A posição na ordem de cobrança muda pelas setas do cartão.`);
 
     $('gwModalActive').checked = gw.is_active !== false;
     renderGatewayModalChecklist(gw.site_ids);
@@ -2805,24 +2820,24 @@
 
   function openGatewayGuideModal() {
     openModal({
-      title: 'Como configurar a WiinPay',
+      title: 'Como configurar seus gateways PIX',
       bodyHtml: `
         <div class="step-list" style="margin-top:4px">
           <div class="step-item">
             <span class="step-num">1</span>
-            <div>Acesse sua conta na <strong>WiinPay</strong> e vá até a área de <strong>Credenciais / API</strong>.</div>
+            <div><strong>WiinPay:</strong> copie sua <code>api_key</code> na área de API da WiinPay e cole em <strong>Configurar</strong>. O webhook é enviado automaticamente.</div>
           </div>
           <div class="step-item">
             <span class="step-num">2</span>
-            <div>Copie sua <code>api_key</code> ativa, clique em <strong>Configurar</strong> no cartão da WiinPay e cole a chave.</div>
+            <div><strong>SyncPay:</strong> gere o par <code>client_id</code> + <code>client_secret</code> no painel da SyncPay e cole em <strong>Configurar</strong>. O webhook é enviado automaticamente.</div>
           </div>
           <div class="step-item">
             <span class="step-num">3</span>
-            <div>Escolha se ela deve cobrar em <strong>Todos os links</strong> ou apenas em links específicos.</div>
+            <div><strong>XyronPay:</strong> em <strong>Wallet › API</strong> crie uma chave (<code>xyp_live_...</code>) com <code>charges:write</code> e <code>charges:read</code>, e cadastre o webhook abaixo para o evento <code>charge.paid</code>.</div>
           </div>
           <div class="step-item">
             <span class="step-num">4</span>
-            <div>O webhook (<code>${escapeHtml(getWebhookUrl())}</code>) é enviado automaticamente a cada PIX criado e confirma vendas em tempo real.</div>
+            <div>Use as setas <strong>↑ / ↓</strong> nos cartões para definir a ordem de cobrança e o fallback automático. Webhook: <code>${escapeHtml(getWebhookUrl())}</code></div>
           </div>
         </div>`,
       actions: [

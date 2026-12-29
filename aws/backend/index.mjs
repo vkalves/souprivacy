@@ -24,6 +24,7 @@ const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'valdickalves19@gmai
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
 const SYNCPAY_BASE = 'https://api.syncpayments.com.br/api/partner/v1';
+const XYRONPAY_BASE = 'https://api.xyronbot.com.br/v1';
 const syncTokenCache = new Map();
 
 async function syncpayToken(clientId, clientSecret) {
@@ -323,6 +324,48 @@ export async function handler(event) {
           }
           continue;
         }
+        if (provider === 'xyronpay') {
+          try {
+            const cpfDigits = String(body.cpf || '').replace(/\D/g, '');
+            const custName = String(body.name || 'Assinante Privacy').trim().slice(0, 80);
+            const refId = String(body.external_id || `sub_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`).slice(0, 64);
+            const xpRes = await fetch(`${XYRONPAY_BASE}/charges`, {
+              method: 'POST',
+              headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${gw.api_key}`,
+                'Idempotency-Key': refId
+              },
+              body: JSON.stringify({
+                amount: Math.round(amount * 100),
+                description: String(body.description || 'Assinatura Exclusiva').slice(0, 140),
+                reference_id: refId,
+                customer: {
+                  name: custName.length >= 2 ? custName : 'Assinante Privacy',
+                  email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
+                  ...(cpfDigits.length === 11 ? { document: cpfDigits } : {})
+                },
+                metadata: {
+                  plano: String(planoKey || '').slice(0, 500),
+                  slug: String(slug || '').slice(0, 500)
+                }
+              })
+            });
+            const xp = await xpRes.json().catch(() => ({}));
+            if (xpRes.ok && xp?.id && xp?.pix?.copy_paste) {
+              chosenProvider = provider;
+              wpData = { data: { paymentId: xp.id, qr_code: xp.pix.copy_paste } };
+              break;
+            }
+            lastErrStatus = xpRes.status || 502;
+            lastErrMsg = xp?.error?.message || xp?.message || 'Erro ao gerar PIX na XyronPay.';
+          } catch (e) {
+            lastErrStatus = 502;
+            lastErrMsg = e.message || 'Erro ao gerar PIX na XyronPay.';
+          }
+          continue;
+        }
         if (provider !== 'wiinpay') continue;
 
         const wpRes = await fetch(WIINPAY_API_URL, {
@@ -386,9 +429,9 @@ export async function handler(event) {
 
     // 5. Webhook WiinPay
     if (path === '/api/webhook' && method === 'POST') {
-      const paymentId = String(body.paymentId || body.payment_id || body.id || body.data?.paymentId || body.data?.id || '').trim();
-      const rawStatus = String(body.status || body.data?.status || body.event || '').toLowerCase();
-      const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid', 'paid_out'].includes(rawStatus) || body.paid === true;
+      const paymentId = String(body.data?.object?.id || body.paymentId || body.payment_id || body.data?.paymentId || body.data?.id || body.id || '').trim();
+      const rawStatus = String(body.data?.object?.status || body.status || body.data?.status || body.type || body.event || '').toLowerCase();
+      const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid', 'paid_out', 'charge.paid'].includes(rawStatus) || body.paid === true;
 
       if (paymentId) {
         const q = await ddb.send(new QueryCommand({
@@ -416,6 +459,21 @@ export async function handler(event) {
                 const td = await tr.json().catch(() => ({}));
                 const st = String(td?.data?.status || td?.status || '').toLowerCase();
                 confirmed = tr.ok && ['completed', 'paid', 'approved'].includes(st);
+              }
+            } catch (_) { confirmed = false; }
+          }
+        } else if (gen?.gateway_provider === 'xyronpay') {
+          confirmed = false;
+          if (!alreadyPaid && isPaid) {
+            try {
+              const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId: gen.userId, provider: 'xyronpay' } }));
+              if (g.Item?.api_key) {
+                const tr = await fetch(`${XYRONPAY_BASE}/charges/${encodeURIComponent(paymentId)}`, {
+                  headers: { Accept: 'application/json', Authorization: `Bearer ${g.Item.api_key}` }
+                });
+                const td = await tr.json().catch(() => ({}));
+                const st = String(td?.status || '').toLowerCase();
+                confirmed = tr.ok && st === 'paid';
               }
             } catch (_) { confirmed = false; }
           }
@@ -555,7 +613,7 @@ export async function handler(event) {
     }
 
     if (path === '/api/my/gateway' && method === 'POST') {
-      const ALLOWED_PROVIDERS = ['wiinpay', 'syncpay'];
+      const ALLOWED_PROVIDERS = ['wiinpay', 'syncpay', 'xyronpay'];
 
       if (body.action === 'reorder' && Array.isArray(body.order)) {
         const order = body.order.map((p) => String(p || '').trim().toLowerCase()).filter((p) => ALLOWED_PROVIDERS.includes(p));
@@ -597,6 +655,18 @@ export async function handler(event) {
         if (!apiSecret) return json(400, { error: 'Client Secret obrigatório.' });
         if (body.api_key !== undefined || body.api_secret) {
           try { await syncpayToken(apiKey, apiSecret); } catch (e) { return json(400, { error: e.message }); }
+        }
+      } else if (provider === 'xyronpay' && body.api_key !== undefined) {
+        try {
+          const accRes = await fetch(`${XYRONPAY_BASE}/account`, {
+            headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
+          });
+          if (!accRes.ok) {
+            const errBody = await accRes.json().catch(() => ({}));
+            return json(400, { error: errBody?.error?.message || errBody?.message || 'Chave XyronPay inválida ou sem acesso.' });
+          }
+        } catch (e) {
+          return json(400, { error: e.message || 'Não foi possível validar a chave na XyronPay.' });
         }
       }
 
