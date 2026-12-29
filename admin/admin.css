@@ -2809,3 +2809,7 @@ tbody tr:last-child td {
 
 .gw-config-btn.primary-connect{background:var(--accent,#ff6b2b);color:#fff;border-color:transparent;font-weight:600}
 .gw-config-btn.primary-connect:hover{filter:brightness(1.08)}
+
+.gw-logo{overflow:hidden}
+.gw-logo:has(img){background:#fff;border:1px solid rgba(15,23,42,.08);padding:4px}
+.gw-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:8px}
