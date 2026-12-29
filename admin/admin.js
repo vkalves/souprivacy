@@ -16,6 +16,18 @@
       dashboardUrl: 'https://wiinpay.com.br',
       keyLabel: 'Sua API Key da WiinPay',
       keyPlaceholder: 'Cole aqui sua api_key da WiinPay'
+    },
+    {
+      provider: 'syncpay',
+      name: 'SyncPay',
+      method: 'PIX',
+      description: 'PIX: o dinheiro cai direto na sua conta da SyncPay',
+      dashboardUrl: 'https://app.syncpayments.com.br',
+      keyLabel: 'Client ID da SyncPay',
+      keyPlaceholder: 'Cole aqui seu client_id da SyncPay',
+      needsSecret: true,
+      secretLabel: 'Client Secret da SyncPay',
+      secretPlaceholder: 'Cole aqui seu client_secret da SyncPay'
     }
   ];
 
@@ -2341,6 +2353,7 @@
       return {
         provider: meta.provider,
         api_key: srv?.api_key || '',
+        has_secret: Boolean(srv?.has_secret),
         is_active: hasSrvMeta ? srv.is_active !== false : (loc.is_active !== undefined ? Boolean(loc.is_active) : true),
         priority: hasSrvMeta && Number.isFinite(Number(srv.priority))
           ? Number(srv.priority)
@@ -2360,11 +2373,19 @@
     return list;
   }
 
+  function gwIsReady(gw) {
+    if (!gw || !gw.api_key || !gw.api_key.trim()) return false;
+    return getGatewayMeta(gw.provider).needsSecret ? Boolean(gw.has_secret) : true;
+  }
+
   function getGatewayMeta(provider) {
     return GATEWAY_CATALOG.find((c) => c.provider === provider) || GATEWAY_CATALOG[0];
   }
 
   function getGatewayLogoSvg(provider) {
+    if (provider === 'syncpay') {
+      return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3-3"/><path d="M20 15H7l3 3"/></svg>`;
+    }
     return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/><path d="M12 7v10"/><path d="M14.5 9.5a2.2 2.2 0 0 0-2.5-1.5c-1.4 0-2.3.7-2.3 1.8 0 1.2 1 1.6 2.4 2 1.4.4 2.4.9 2.4 2.1 0 1.2-1 2.1-2.6 2.1-1.2 0-2.2-.5-2.6-1.4"/></svg>`;
   }
 
@@ -2429,7 +2450,7 @@
   }
 
   function updateGatewayUIState() {
-    const hasActiveReady = myGateways.some((g) => g.api_key && g.api_key.trim().length > 0 && g.is_active !== false);
+    const hasActiveReady = myGateways.some((g) => gwIsReady(g) && g.is_active !== false);
     $('dashGatewayAlert')?.classList.toggle('hidden', hasActiveReady);
     $('gatewayWarnBadge')?.classList.toggle('hidden', hasActiveReady);
   }
@@ -2443,13 +2464,13 @@
       myGateways = normalizeGatewaysList([], '');
     }
 
-    const firstActiveIndex = myGateways.findIndex((g) => g.api_key && g.is_active !== false);
+    const firstActiveIndex = myGateways.findIndex((g) => gwIsReady(g) && g.is_active !== false);
 
     const cardsHtml = myGateways.map((gw, idx) => {
       const meta = getGatewayMeta(gw.provider);
       const rank = idx + 1;
       const isPrimarySlot = rank === 1;
-      const hasKey = Boolean(gw.api_key && gw.api_key.trim().length > 0);
+      const hasKey = gwIsReady(gw);
       const isPaused = gw.is_active === false;
       const stats = computeGatewayStats(gw);
 
@@ -2466,14 +2487,15 @@
       }
 
       const keySuffix = hasKey ? gw.api_key.trim().slice(-4) : '';
+      const keyLabelText = meta.needsSecret ? 'Credenciais' : 'Chave';
       const keyChipHtml = hasKey
         ? `<button class="gw-chip ok-key" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Alterar chave API">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-            Chave final ${escapeHtml(keySuffix)}
+            ${keyLabelText} final ${escapeHtml(keySuffix)}
           </button>`
         : `<button class="gw-chip warn" type="button" onclick="window.__openGatewayModal('${escapeHtml(gw.provider)}')" title="Configurar chave API">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            Chave não configurada
+            ${meta.needsSecret ? 'Credenciais não configuradas' : 'Chave não configurada'}
           </button>`;
 
       const pausedChipHtml = isPaused && hasKey
@@ -2687,10 +2709,22 @@
     apiInput.type = 'password';
     apiInput.value = gw.api_key || '';
     apiInput.placeholder = meta.keyPlaceholder;
+    const keyLabelEl = document.querySelector('label[for="gwModalApiKey"]');
+    if (keyLabelEl) keyLabelEl.textContent = meta.keyLabel;
+    const secGroup = $('gwSecretGroup');
+    if (secGroup) {
+      secGroup.classList.toggle('hidden', !meta.needsSecret);
+      const secInput = $('gwModalApiSecret');
+      secInput.type = 'password';
+      secInput.value = '';
+      secInput.placeholder = gw.has_secret ? '•••••••• (já salvo — deixe vazio para manter)' : (meta.secretPlaceholder || '');
+      const secLabel = document.querySelector('label[for="gwModalApiSecret"]');
+      if (secLabel) secLabel.textContent = meta.secretLabel || 'Client Secret';
+    }
     $('gwModalWebhookUrl').value = getWebhookUrl();
     $('gwModalKeyHint').textContent = gw.api_key
       ? `Chave atual termina em ····${gw.api_key.slice(-4)}. A posição na ordem de cobrança muda pelas setas do cartão.`
-      : 'O dinheiro cai diretamente na sua conta da WiinPay. A posição na ordem de cobrança muda pelas setas do cartão.';
+      : `O dinheiro cai diretamente na sua conta da ${meta.name}. A posição na ordem de cobrança muda pelas setas do cartão.`;
 
     $('gwModalActive').checked = gw.is_active !== false;
     renderGatewayModalChecklist(gw.site_ids);
@@ -2702,8 +2736,8 @@
   window.__toggleGatewayActive = async function (provider) {
     const gw = myGateways.find((g) => g.provider === provider);
     if (!gw) return;
-    if (!gw.api_key || !gw.api_key.trim()) {
-      toast('Configure sua API Key primeiro para ativar o gateway.', 'warning');
+    if (!gwIsReady(gw)) {
+      toast('Configure suas credenciais primeiro para ativar o gateway.', 'warning');
       window.__openGatewayModal(provider);
       return;
     }
@@ -2812,6 +2846,10 @@
       if (e.target === $('gatewayConfigModal')) closeGatewayModal();
     });
 
+    $('btnToggleGwModalSecret')?.addEventListener('click', () => {
+      const inp = $('gwModalApiSecret');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
     $('btnToggleGwModalKey')?.addEventListener('click', () => {
       const inp = $('gwModalApiKey');
       inp.type = inp.type === 'password' ? 'text' : 'password';
@@ -2834,10 +2872,17 @@
       const gw = myGateways.find((g) => g.provider === provider);
       if (!gw) return;
 
+      const gMeta = getGatewayMeta(provider);
       const apiKey = $('gwModalApiKey').value.trim();
       if (!apiKey) {
-        toast('Cole sua API Key da WiinPay.', 'warning');
+        toast(`Cole ${gMeta.needsSecret ? 'o Client ID' : 'sua API Key'} da ${gMeta.name}.`, 'warning');
         $('gwModalApiKey').focus();
+        return;
+      }
+      const apiSecret = gMeta.needsSecret ? $('gwModalApiSecret').value.trim() : '';
+      if (gMeta.needsSecret && !apiSecret && !gw.has_secret) {
+        toast(`Cole o Client Secret da ${gMeta.name}.`, 'warning');
+        $('gwModalApiSecret').focus();
         return;
       }
 
@@ -2857,7 +2902,8 @@
         is_active: isActive,
         priority: gw.priority || 1,
         scope_mode: gwModalScope,
-        site_ids: selectedSiteIds
+        site_ids: selectedSiteIds,
+        ...(apiSecret ? { api_secret: apiSecret } : {})
       };
 
       if (!isDemoMode && awsCfg) {
@@ -2873,7 +2919,8 @@
         }
       }
 
-      Object.assign(gw, payload, { updated_at: new Date().toISOString() });
+      const { api_secret: _s, ...payloadSafe } = payload;
+      Object.assign(gw, payloadSafe, { has_secret: gMeta.needsSecret ? (Boolean(apiSecret) || gw.has_secret) : false, updated_at: new Date().toISOString() });
       writeGatewayLocalPrefs(myGateways);
       renderGatewaysView();
       closeGatewayModal();

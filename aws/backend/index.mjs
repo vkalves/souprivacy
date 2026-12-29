@@ -23,6 +23,34 @@ const CLIENT_ID = process.env.COGNITO_CLIENT_ID || '';
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'valdickalves19@gmail.com').toLowerCase();
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
+const SYNCPAY_BASE = 'https://api.syncpayments.com.br/api/partner/v1';
+const syncTokenCache = new Map();
+
+async function syncpayToken(clientId, clientSecret) {
+  const k = `${clientId}`;
+  const c = syncTokenCache.get(k);
+  if (c && c.secret === clientSecret && c.exp > Date.now() + 60000) return c.token;
+  const r = await fetch(`${SYNCPAY_BASE}/auth-token`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: clientId, client_secret: clientSecret })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) throw new Error(d.error_description || d.message || 'Credenciais SyncPay inválidas.');
+  syncTokenCache.set(k, { secret: clientSecret, token: d.access_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000 });
+  return d.access_token;
+}
+
+function validCpf() {
+  const d = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+  if (d.every((x) => x === d[0])) d[8] = (d[8] + 1) % 10;
+  for (let n = 9; n < 11; n++) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += d[i] * (n + 1 - i);
+    d.push(((sum * 10) % 11) % 10);
+  }
+  return d.join('');
+}
 const DEFAULT_WIINPAY_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
 const FOLDER_WIINPAY_KEYS = {
   katiasoares: '6827a3b285dcc8a24129d999a5c8264c249bc7730177345aa67fad026e148e31'
@@ -232,7 +260,7 @@ export async function handler(event) {
               ExpressionAttributeValues: { ':u': userId }
             }));
             const userGateways = (gwRes.Items || [])
-              .filter((g) => g.api_key && String(g.api_key).trim())
+              .filter((g) => g.api_key && String(g.api_key).trim() && (g.provider !== 'syncpay' || (g.api_secret && String(g.api_secret).trim())))
               .sort((a, b) => Number(a.priority || 99) - Number(b.priority || 99));
 
             if (userGateways.length > 0) {
@@ -273,6 +301,40 @@ export async function handler(event) {
 
       for (const gw of candidates) {
         const provider = String(gw.provider || 'wiinpay').toLowerCase();
+
+        if (provider === 'syncpay') {
+          try {
+            const token = await syncpayToken(gw.api_key, gw.api_secret);
+            const cpfDigits = String(body.cpf || '').replace(/\D/g, '');
+            const spRes = await fetch(`${SYNCPAY_BASE}/cash-in`, {
+              method: 'POST',
+              headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                amount: Number(amount.toFixed(2)),
+                description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
+                ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
+                client: {
+                  name: String(body.name || 'Assinante Privacy').slice(0, 100),
+                  cpf: cpfDigits.length === 11 ? cpfDigits : validCpf(),
+                  email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
+                  phone: '11999999999'
+                }
+              })
+            });
+            const sp = await spRes.json().catch(() => ({}));
+            if (spRes.ok && sp?.pix_code && sp?.identifier) {
+              chosenProvider = provider;
+              wpData = { data: { paymentId: sp.identifier, qr_code: sp.pix_code } };
+              break;
+            }
+            lastErrStatus = spRes.status || 502;
+            lastErrMsg = sp?.message || sp?.error_description || 'Erro ao gerar PIX na SyncPay.';
+          } catch (e) {
+            lastErrStatus = 502;
+            lastErrMsg = e.message || 'Erro ao gerar PIX na SyncPay.';
+          }
+          continue;
+        }
         if (provider !== 'wiinpay') continue;
 
         const wpRes = await fetch(WIINPAY_API_URL, {
@@ -340,10 +402,7 @@ export async function handler(event) {
       const rawStatus = String(body.status || body.data?.status || body.event || '').toLowerCase();
       const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid'].includes(rawStatus) || body.paid === true;
 
-      if (paymentId && isPaid) {
-        const existing = memPayments.get(paymentId) || {};
-        memPayments.set(paymentId, { ...existing, status: 'paid' });
-
+      if (paymentId) {
         const q = await ddb.send(new QueryCommand({
           TableName: ANALYTICS_TABLE,
           IndexName: 'TxIndex',
@@ -353,7 +412,32 @@ export async function handler(event) {
         const events = q.Items || [];
         const alreadyPaid = events.some((e) => e.event_type === 'pix_paid');
         const gen = events.find((e) => e.event_type === 'pix_generated');
-        if (gen && !alreadyPaid) {
+
+        // SyncPay: nunca confia no corpo do webhook — confirma o status direto na API.
+        let confirmed = isPaid;
+        if (gen?.gateway_provider === 'syncpay') {
+          confirmed = false;
+          if (!alreadyPaid) {
+            try {
+              const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId: gen.userId, provider: 'syncpay' } }));
+              if (g.Item?.api_key && g.Item?.api_secret) {
+                const token = await syncpayToken(g.Item.api_key, g.Item.api_secret);
+                const tr = await fetch(`${SYNCPAY_BASE}/transaction/${encodeURIComponent(paymentId)}`, {
+                  headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
+                });
+                const td = await tr.json().catch(() => ({}));
+                const st = String(td?.data?.status || td?.status || '').toLowerCase();
+                confirmed = tr.ok && ['completed', 'paid', 'approved'].includes(st);
+              }
+            } catch (_) { confirmed = false; }
+          }
+        }
+
+        if (confirmed) {
+          const existing = memPayments.get(paymentId) || {};
+          memPayments.set(paymentId, { ...existing, status: 'paid' });
+        }
+        if (confirmed && gen && !alreadyPaid) {
           const now = new Date().toISOString();
           await ddb.send(new PutCommand({
             TableName: ANALYTICS_TABLE,
@@ -467,6 +551,7 @@ export async function handler(event) {
         .map((g, idx) => ({
           provider: g.provider,
           api_key: g.api_key || '',
+          has_secret: Boolean(g.api_secret),
           is_active: g.is_active !== false,
           priority: Number.isFinite(Number(g.priority)) ? Number(g.priority) : idx + 1,
           scope_mode: g.scope_mode === 'selected' ? 'selected' : 'all',
@@ -482,7 +567,7 @@ export async function handler(event) {
     }
 
     if (path === '/api/my/gateway' && method === 'POST') {
-      const ALLOWED_PROVIDERS = ['wiinpay'];
+      const ALLOWED_PROVIDERS = ['wiinpay', 'syncpay'];
 
       if (body.action === 'reorder' && Array.isArray(body.order)) {
         const order = body.order.map((p) => String(p || '').trim().toLowerCase()).filter((p) => ALLOWED_PROVIDERS.includes(p));
@@ -516,7 +601,16 @@ export async function handler(event) {
       }));
       const prev = existing.Item || {};
       const apiKey = body.api_key !== undefined ? String(body.api_key || '').trim() : String(prev.api_key || '').trim();
-      if (!apiKey) return json(400, { error: 'API Key obrigatória.' });
+      if (!apiKey) return json(400, { error: provider === 'syncpay' ? 'Client ID obrigatório.' : 'API Key obrigatória.' });
+      const apiSecret = provider === 'syncpay'
+        ? (body.api_secret ? String(body.api_secret).trim() : String(prev.api_secret || '').trim())
+        : '';
+      if (provider === 'syncpay') {
+        if (!apiSecret) return json(400, { error: 'Client Secret obrigatório.' });
+        if (body.api_key !== undefined || body.api_secret) {
+          try { await syncpayToken(apiKey, apiSecret); } catch (e) { return json(400, { error: e.message }); }
+        }
+      }
 
       const isActive = body.is_active !== undefined ? Boolean(body.is_active) : (prev.is_active !== false);
       const priority = Number.isFinite(Number(body.priority)) ? Number(body.priority) : (Number(prev.priority) || 1);
@@ -529,6 +623,7 @@ export async function handler(event) {
         userId: profile.userId,
         provider,
         api_key: apiKey,
+        ...(provider === 'syncpay' ? { api_secret: apiSecret } : {}),
         is_active: isActive,
         priority,
         scope_mode: scopeMode,
@@ -536,7 +631,8 @@ export async function handler(event) {
         updated_at: new Date().toISOString()
       };
       await ddb.send(new PutCommand({ TableName: GATEWAYS_TABLE, Item: item }));
-      return json(200, { ok: true, gateway: item });
+      const { api_secret: _omit, ...safe } = item;
+      return json(200, { ok: true, gateway: { ...safe, has_secret: Boolean(item.api_secret) } });
     }
 
     // Minhas Métricas

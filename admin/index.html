@@ -6,7 +6,7 @@
   <meta name="description" content="Painel administrativo SouPrivacy para gerenciar sites, gateway PIX, métricas em tempo real e usuários.">
   <title>Admin | SouPrivacy</title>
   <link rel="icon" href="/exclusiivip/images/faviconV2.png" type="image/png">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261229e">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261229f">
 </head>
 <body>
 
@@ -205,7 +205,7 @@
             <div class="alert-banner hidden" id="dashGatewayAlert">
               <div class="alert-banner-left">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-                <span>Sua API Key da WiinPay ainda não foi configurada. Configure seu gateway para receber PIX diretamente na sua conta.</span>
+                <span>Nenhum gateway PIX configurado ainda. Configure seu gateway para receber PIX diretamente na sua conta.</span>
               </div>
               <button class="btn btn-secondary btn-sm" type="button" id="btnGoGatewayAlert">Configurar Gateway</button>
             </div>
@@ -831,7 +831,7 @@
             <div class="alert-banner hidden" id="gwBackendSyncAlert">
               <div class="alert-banner-left">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
-                <span>Sua chave <strong>WiinPay</strong> já salva e cobra no servidor normalmente. Para ativar <strong>Pausa</strong>, <strong>Escolher links</strong> e <strong>Fallback</strong> no checkout real, atualize a Lambda na AWS (<code>cd aws &amp;&amp; sam build &amp;&amp; sam deploy</code>).</span>
+                <span>Suas chaves já salvas e cobra no servidor normalmente. Para ativar <strong>Pausa</strong>, <strong>Escolher links</strong> e <strong>Fallback</strong> no checkout real, atualize a Lambda na AWS (<code>cd aws &amp;&amp; sam build &amp;&amp; sam deploy</code>).</span>
               </div>
             </div>
 
@@ -1052,6 +1052,16 @@
           </div>
           <span class="form-hint" id="gwModalKeyHint">O dinheiro cai diretamente na sua conta da WiinPay. A posição na ordem de cobrança muda pelas setas do cartão.</span>
         </div>
+        <div class="form-group hidden" id="gwSecretGroup" style="margin-bottom:12px">
+          <label class="form-label" for="gwModalApiSecret">Client Secret</label>
+          <div class="input-with-action">
+            <input class="form-input" id="gwModalApiSecret" type="password" autocomplete="off" placeholder="">
+            <button class="input-action-btn" id="btnToggleGwModalSecret" type="button" title="Mostrar/ocultar" aria-label="Mostrar ou ocultar segredo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span class="form-hint">Gere o par Client ID / Client Secret no painel da SyncPay (API). O segredo é guardado só no servidor e nunca volta para o navegador.</span>
+        </div>
         <div class="form-group">
           <label class="form-label" for="gwModalWebhookUrl">URL de Webhook (automática)</label>
           <div style="display:flex;gap:8px">
@@ -1101,6 +1111,6 @@
   </div>
 
   <div class="toast" id="adminToast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20261229e"></script>
+  <script src="/admin/admin.js?v=20261229f"></script>
 </body>
 </html>
