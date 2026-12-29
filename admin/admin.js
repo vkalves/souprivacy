@@ -19,7 +19,9 @@
   let phonePreviewMode = 'posts'; // 'posts' | 'media' | 'postpay'
 
   // Filter states
-  let dashSiteStatusFilter = 'all';
+  let linksStatusFilter = 'all';
+  let linksViewMode = 'cards'; // 'cards' | 'list'
+  let lastSavedSlug = '';
   let metricsTypeFilter = 'all';
   let adminUsersCache = [];
   let adminMetricsCache = {};
@@ -588,6 +590,7 @@
     updateGreeting();
     setupNavigation();
     setupDashboardEvents();
+    setupLinksEvents();
     setupBuilderEvents();
     setupGatewayEvents();
     setupMetricsEvents();
@@ -729,8 +732,9 @@
     updateGatewayUIState();
 
     renderDashboardSites();
+    renderLinksView();
     populateSiteSelectors();
-    loadSiteIntoEditor(mySites[0]);
+    startNewSite();
     renderMetrics();
     renderAdminPanel();
 
@@ -766,21 +770,65 @@
     });
   }
 
+  function closeBuilderDropdown() {
+    $('builderMoreMenu')?.classList.add('hidden');
+    $('btnBuilderMore')?.setAttribute('aria-expanded', 'false');
+  }
+
   function switchView(view) {
+    closeBuilderDropdown();
+
+    if (view === 'create') {
+      const proceed = () => {
+        startNewSite();
+        activeView = 'builder';
+        ['dashboard', 'links', 'builder', 'gateway', 'metrics', 'admin'].forEach((v) => {
+          $('view-' + v)?.classList.toggle('hidden', v !== 'builder');
+        });
+        document.querySelectorAll('.nav-btn[data-view]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.view === 'create');
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      // If already creating a brand-new link, just show it without losing progress
+      if (currentSiteId === null && activeView === 'builder') {
+        return;
+      }
+      if (hasUnsavedChanges && activeView === 'builder' && currentSiteId !== null) {
+        openModal({
+          title: 'Descartar alterações não salvas?',
+          bodyHtml: 'Você tem alterações não salvas neste link. Deseja descartá-las e iniciar a criação de um novo link?',
+          actions: [
+            { label: 'Continuar editando', className: 'btn btn-secondary btn-sm' },
+            { label: 'Criar novo link', className: 'btn btn-primary btn-sm', onClick: proceed }
+          ]
+        });
+        return;
+      }
+      proceed();
+      return;
+    }
+
     activeView = view;
-    ['dashboard', 'builder', 'gateway', 'metrics', 'admin'].forEach((v) => {
+    ['dashboard', 'links', 'builder', 'gateway', 'metrics', 'admin'].forEach((v) => {
       const sec = $('view-' + v);
       if (sec) sec.classList.toggle('hidden', v !== view);
     });
+
+    const navActiveKey = view === 'builder'
+      ? (currentSiteId ? 'links' : 'create')
+      : view;
     document.querySelectorAll('.nav-btn[data-view]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.view === view);
+      b.classList.toggle('active', b.dataset.view === navActiveKey);
     });
+
+    if (view === 'links') renderLinksView();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   window.irParaNovoSite = function () {
-    switchView('builder');
-    startNewSite();
+    switchView('create');
   };
 
   // ---------- Dashboard Events & Visuals ----------
@@ -788,17 +836,9 @@
     if (setupDashboardEvents._done) return;
     setupDashboardEvents._done = true;
 
-    $('btnDashToMetrics')?.addEventListener('click', () => switchView('metrics'));
+    $('btnDashToLinks')?.addEventListener('click', () => switchView('links'));
+    $('btnDashManageLinks')?.addEventListener('click', () => switchView('links'));
     $('btnGoGatewayAlert')?.addEventListener('click', () => switchView('gateway'));
-    $('dashSiteSearch')?.addEventListener('input', renderDashboardSites);
-    document.querySelectorAll('#dashSiteStatusFilter .filter-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#dashSiteStatusFilter .filter-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        dashSiteStatusFilter = btn.dataset.status;
-        renderDashboardSites();
-      });
-    });
   }
 
   function renderDashboardCharts(events) {
@@ -873,7 +913,7 @@
     }
   }
 
-  // ---------- Sites ----------
+  // ---------- Sites & Meus Links ----------
   async function loadSites() {
     const res = await apiFetch('/api/my/sites');
     if (!res.ok) {
@@ -882,12 +922,14 @@
     }
     mySites = res.data?.sites || [];
     renderDashboardSites();
+    renderLinksView();
     populateSiteSelectors();
 
-    if (mySites.length > 0) {
-      const target = mySites.find((s) => s.id === currentSiteId) || mySites[0];
-      loadSiteIntoEditor(target);
-    } else {
+    if (currentSiteId) {
+      const target = mySites.find((s) => s.id === currentSiteId);
+      if (target) loadSiteIntoEditor(target, { keepBanner: true });
+      else startNewSite();
+    } else if (!hasUnsavedChanges) {
       startNewSite();
     }
   }
@@ -909,11 +951,59 @@
     return map;
   }
 
-  function renderDashboardSites() {
-    const query = ($('dashSiteSearch')?.value || '').trim().toLowerCase();
-    const filtered = mySites.filter((s) => {
-      if (dashSiteStatusFilter === 'published' && s.is_published === false) return false;
-      if (dashSiteStatusFilter === 'draft' && s.is_published !== false) return false;
+  function updateLinksCountBadges() {
+    const total = mySites.length;
+    const badge = $('linksCountBadge');
+    if (badge) badge.textContent = String(total);
+    document.querySelectorAll('#mobileNav .nav-btn[data-view="links"] .nav-badge').forEach((b) => {
+      b.textContent = String(total);
+    });
+  }
+
+  function setupLinksEvents() {
+    if (setupLinksEvents._done) return;
+    setupLinksEvents._done = true;
+
+    $('linksSearch')?.addEventListener('input', renderLinksView);
+    $('linksSort')?.addEventListener('change', renderLinksView);
+
+    document.querySelectorAll('#linksStatusFilter .filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#linksStatusFilter .filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        linksStatusFilter = btn.dataset.status;
+        renderLinksView();
+      });
+    });
+
+    document.querySelectorAll('#linksViewMode .filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#linksViewMode .filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        linksViewMode = btn.dataset.vmode;
+        renderLinksView();
+      });
+    });
+  }
+
+  function renderLinksView() {
+    updateLinksCountBadges();
+
+    const total = mySites.length;
+    const pubCount = mySites.filter((s) => s.is_published !== false).length;
+    const draftCount = total - pubCount;
+
+    if ($('linksTotalCount')) $('linksTotalCount').textContent = String(total);
+    if ($('linksPublishedCount')) $('linksPublishedCount').textContent = String(pubCount);
+    if ($('linksDraftCount')) $('linksDraftCount').textContent = String(draftCount);
+
+    const query = ($('linksSearch')?.value || '').trim().toLowerCase();
+    const sortBy = $('linksSort')?.value || 'recent';
+    const statsMap = getSiteStatsMap();
+
+    let list = mySites.filter((s) => {
+      if (linksStatusFilter === 'published' && s.is_published === false) return false;
+      if (linksStatusFilter === 'draft' && s.is_published !== false) return false;
       if (query) {
         const hay = `${s.slug} ${s.config?.displayName || ''} ${s.config?.handle || ''}`.toLowerCase();
         if (!hay.includes(query)) return false;
@@ -921,18 +1011,157 @@
       return true;
     });
 
-    $('dashSitesCount').textContent = `${filtered.length} de ${mySites.length} site${mySites.length === 1 ? '' : 's'}`;
+    list.sort((a, b) => {
+      const sa = statsMap[a.id] || { rev: 0, paid: 0 };
+      const sb = statsMap[b.id] || { rev: 0, paid: 0 };
+      if (sortBy === 'revenue_desc') return sb.rev - sa.rev;
+      if (sortBy === 'paid_desc') return sb.paid - sa.paid;
+      if (sortBy === 'name_asc') {
+        return String(a.config?.displayName || a.slug).localeCompare(String(b.config?.displayName || b.slug), 'pt-BR');
+      }
+      return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0);
+    });
+
+    const cardsGrid = $('linksCardsGrid');
+    const listCard = $('linksListCard');
+    const tableBody = $('linksTableBody');
+    if (!cardsGrid || !listCard || !tableBody) return;
+
+    const isCards = linksViewMode === 'cards';
+    cardsGrid.classList.toggle('hidden', !isCards);
+    listCard.classList.toggle('hidden', isCards);
+
+    if (list.length === 0) {
+      const emptyHtml = `
+        <div class="card" style="grid-column:1/-1">
+          <div class="empty-state">
+            <div class="empty-state-title">${total === 0 ? 'Você ainda não tem links criados' : 'Nenhum link encontrado'}</div>
+            <div style="margin-bottom:14px">${total === 0 ? 'Crie seu primeiro link personalizado e comece a receber via PIX.' : 'Tente mudar o filtro de status ou o termo de busca.'}</div>
+            ${total === 0 ? '<button class="btn btn-primary btn-sm" type="button" onclick="irParaNovoSite()">+ Criar meu primeiro link</button>' : ''}
+          </div>
+        </div>`;
+      if (isCards) {
+        cardsGrid.innerHTML = emptyHtml;
+      } else {
+        tableBody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-state-title">${total === 0 ? 'Você ainda não tem links criados' : 'Nenhum link encontrado'}</div></div></td></tr>`;
+      }
+      return;
+    }
+
+    if (isCards) {
+      cardsGrid.innerHTML = list.map((s) => {
+        const url = `${window.location.origin}/${s.slug}`;
+        const name = s.config?.displayName || s.slug;
+        const handle = s.config?.handle || `@${s.slug}`;
+        const avatar = s.config?.avatarUrl || '/exclusiivip/images/perfil.webp';
+        const banner = s.config?.bannerUrl || '/exclusiivip/images/banner.webp';
+        const st = statsMap[s.id] || { views: 0, paid: 0, rev: 0 };
+        const isPub = s.is_published !== false;
+        const pill = isPub
+          ? '<span class="status-pill approved">Publicado</span>'
+          : '<span class="status-pill pending">Rascunho</span>';
+
+        return `
+          <article class="link-card">
+            <div class="link-card-cover">
+              <img src="${escapeHtml(banner)}" alt="">
+              <div class="link-card-status">${pill}</div>
+            </div>
+            <div class="link-card-body">
+              <div class="link-card-profile">
+                <img class="link-card-avatar" src="${escapeHtml(avatar)}" alt="">
+                <div class="link-card-identity">
+                  <div class="link-card-name">${escapeHtml(name)}</div>
+                  <div class="link-card-handle">${escapeHtml(handle)}</div>
+                </div>
+              </div>
+
+              <div class="link-url-box">
+                <a class="link-url-text" href="${escapeHtml(url)}" target="_blank" rel="noopener">souprivacy.com/${escapeHtml(s.slug)}</a>
+                <button class="btn btn-secondary btn-xs" type="button" onclick="window.__copyLink('${escapeHtml(url)}')">Copiar</button>
+                <a class="btn btn-ghost btn-xs" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Abrir site">↗</a>
+              </div>
+
+              <div class="link-card-metrics">
+                <div class="link-metric-item">
+                  <span class="link-metric-label">Views</span>
+                  <span class="link-metric-val">${st.views}</span>
+                </div>
+                <div class="link-metric-item">
+                  <span class="link-metric-label">PIX Pagos</span>
+                  <span class="link-metric-val">${st.paid}</span>
+                </div>
+                <div class="link-metric-item">
+                  <span class="link-metric-label">Faturamento</span>
+                  <span class="link-metric-val">${brl(st.rev)}</span>
+                </div>
+              </div>
+
+              <div class="link-card-actions">
+                <button class="btn btn-edit-primary btn-sm" type="button" onclick="window.__editSite('${escapeHtml(s.id)}')">Editar</button>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="window.__duplicateFromDash('${escapeHtml(s.id)}')">Duplicar</button>
+                <button class="btn btn-ghost btn-sm" type="button" onclick="window.__toggleSitePublish('${escapeHtml(s.id)}')" title="${isPub ? 'Mover para rascunho' : 'Publicar site'}">${isPub ? 'Ocultar' : 'Publicar'}</button>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    } else {
+      tableBody.innerHTML = list.map((s) => {
+        const url = `${window.location.origin}/${s.slug}`;
+        const name = s.config?.displayName || s.slug;
+        const handle = s.config?.handle || `@${s.slug}`;
+        const avatar = s.config?.avatarUrl || '/exclusiivip/images/perfil.webp';
+        const st = statsMap[s.id] || { views: 0, paid: 0, rev: 0 };
+        const isPub = s.is_published !== false;
+        const pill = isPub
+          ? '<span class="status-pill approved">Publicado</span>'
+          : '<span class="status-pill pending">Rascunho</span>';
+        return `<tr>
+          <td>
+            <div class="site-cell">
+              <img class="site-cell-avatar" src="${escapeHtml(avatar)}" alt="">
+              <div>
+                <div class="site-cell-name">${escapeHtml(name)}</div>
+                <div class="site-cell-handle">${escapeHtml(handle)}</div>
+              </div>
+            </div>
+          </td>
+          <td style="white-space:nowrap"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" style="color:var(--accent-strong);font-weight:600">souprivacy.com/${escapeHtml(s.slug)}</a></td>
+          <td>${pill}</td>
+          <td>${st.views}</td>
+          <td><strong>${st.paid}</strong></td>
+          <td><strong>${brl(st.rev)}</strong></td>
+          <td style="white-space:nowrap">
+            <div style="display:flex;gap:5px;flex-wrap:nowrap">
+              <button class="btn btn-secondary btn-xs" type="button" onclick="window.__copyLink('${escapeHtml(url)}')">Copiar</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="window.__editSite('${escapeHtml(s.id)}')">Editar</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="window.__duplicateFromDash('${escapeHtml(s.id)}')">Duplicar</button>
+              <button class="btn btn-ghost btn-xs" type="button" onclick="window.__toggleSitePublish('${escapeHtml(s.id)}')">${isPub ? 'Ocultar' : 'Publicar'}</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  function renderDashboardSites() {
+    updateLinksCountBadges();
+    $('dashSitesCount').textContent = `${mySites.length} link${mySites.length === 1 ? '' : 's'}`;
     const body = $('dashSitesBody');
-    if (filtered.length === 0) {
+    if (mySites.length === 0) {
       body.innerHTML = `<tr><td colspan="6"><div class="empty-state">
-        <div class="empty-state-title">${mySites.length === 0 ? 'Nenhum site criado ainda' : 'Nenhum site encontrado'}</div>
-        <div>${mySites.length === 0 ? 'Clique em "Criar novo site" para publicar seu primeiro modelo.' : 'Tente ajustar o filtro ou termo de busca.'}</div>
+        <div class="empty-state-title">Nenhum link criado ainda</div>
+        <div>Clique em "Criar novo link" para publicar sua primeira página.</div>
       </div></td></tr>`;
       return;
     }
 
     const statsMap = getSiteStatsMap();
-    body.innerHTML = filtered.map((s) => {
+    const recent = [...mySites]
+      .sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0))
+      .slice(0, 5);
+
+    body.innerHTML = recent.map((s) => {
       const url = `${window.location.origin}/${s.slug}`;
       const name = s.config?.displayName || s.slug;
       const handle = s.config?.handle || `@${s.slug}`;
@@ -960,8 +1189,6 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn btn-secondary btn-xs" type="button" onclick="window.__copyLink('${escapeHtml(url)}')">Copiar</button>
             <button class="btn btn-secondary btn-xs" type="button" onclick="window.__editSite('${escapeHtml(s.id)}')">Editar</button>
-            <button class="btn btn-secondary btn-xs" type="button" onclick="window.__duplicateFromDash('${escapeHtml(s.id)}')">Duplicar</button>
-            <button class="btn btn-ghost btn-xs" type="button" onclick="window.__toggleSitePublish('${escapeHtml(s.id)}')" title="${isPub ? 'Mover para rascunho' : 'Publicar site'}">${isPub ? 'Ocultar' : 'Publicar'}</button>
           </div>
         </td>
       </tr>`;
@@ -985,8 +1212,8 @@
     const s = mySites.find((x) => x.id === id);
     if (!s) return;
     loadSiteIntoEditor(s);
-    switchView('builder');
     duplicateCurrentSite();
+    switchView('builder');
   };
 
   window.__toggleSitePublish = async function (id) {
@@ -996,7 +1223,8 @@
     if (isDemoMode) {
       s.is_published = nextState;
       renderDashboardSites();
-      toast(nextState ? 'Site publicado (demo)!' : 'Site movido para rascunho (demo).', 'success');
+      renderLinksView();
+      toast(nextState ? 'Link publicado (demo)!' : 'Link movido para rascunho (demo).', 'success');
       return;
     }
     const res = await apiFetch('/api/my/sites', {
@@ -1010,7 +1238,7 @@
       }
     });
     if (res.ok) {
-      toast(nextState ? 'Site publicado!' : 'Site movido para rascunho.', 'success');
+      toast(nextState ? 'Link publicado!' : 'Link movido para rascunho.', 'success');
       await loadSites();
     } else {
       toast('Erro ao atualizar status: ' + (res.data?.error || ''), 'error');
@@ -1018,14 +1246,9 @@
   };
 
   function populateSiteSelectors() {
-    const sel = $('siteSelector');
     const mSel = $('metricsSiteFilter');
+    if (!mSel) return;
     const prevMetricVal = mSel.value || 'all';
-    sel.innerHTML = mySites.length
-      ? mySites.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('')
-      : '<option value="">Novo site</option>';
-    if (currentSiteId) sel.value = currentSiteId;
-
     mSel.innerHTML = '<option value="all">Todos os sites</option>' +
       mySites.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.config?.displayName || s.slug)} (/${escapeHtml(s.slug)})</option>`).join('');
     mSel.value = prevMetricVal;
@@ -1036,29 +1259,116 @@
     $('unsavedBadge')?.classList.toggle('hidden', !hasUnsavedChanges);
   }
 
-  function startNewSite() {
-    currentSiteId = null;
-    loadConfigIntoForm('', true, defaultSiteConfig());
-    $('siteSelector').value = '';
-    setDirty(false);
+  function syncBuilderHeader() {
+    const isEdit = Boolean(currentSiteId);
+    const slug = sanitizeSlug($('edSlug')?.value || '');
+    const name = ($('edName')?.value || '').trim() || slug || 'Link';
+    const isPub = $('edPublished')?.value !== 'false';
+
+    if ($('builderTitle')) {
+      $('builderTitle').textContent = isEdit ? `Editar: ${name}` : 'Criar Novo Link';
+    }
+    if ($('builderSubtitle')) {
+      $('builderSubtitle').textContent = isEdit
+        ? 'Você está editando um link já pronto. Salve para aplicar as alterações.'
+        : 'Preencha os detalhes abaixo e publique um novo link do zero.';
+    }
+
+    const pill = $('builderModePill');
+    if (pill) {
+      if (!isEdit) {
+        pill.className = 'status-pill info';
+        pill.textContent = 'Novo Link';
+      } else if (isPub) {
+        pill.className = 'status-pill approved';
+        pill.textContent = 'Publicado';
+      } else {
+        pill.className = 'status-pill pending';
+        pill.textContent = 'Rascunho';
+      }
+    }
+
+    const chip = $('builderSlugChip');
+    if (chip) {
+      if (isEdit && slug) {
+        chip.textContent = `souprivacy.com/${slug}`;
+        chip.classList.remove('hidden');
+      } else {
+        chip.classList.add('hidden');
+      }
+    }
+
+    const openBtn = $('btnOpenLiveSite');
+    if (openBtn) {
+      if (isEdit && slug) {
+        openBtn.href = `/${slug}`;
+        openBtn.classList.remove('hidden');
+      } else {
+        openBtn.classList.add('hidden');
+      }
+    }
+
+    $('btnMenuCopyLink')?.classList.toggle('hidden', !isEdit || !slug);
+    $('btnDuplicateSite')?.classList.toggle('hidden', !isEdit);
+    $('builderMenuSep')?.classList.toggle('hidden', !isEdit);
+    $('btnResetTemplate')?.classList.toggle('hidden', isEdit);
+
+    const saveBtn = $('btnSaveSite');
+    if (saveBtn && !saveBtn.disabled) {
+      saveBtn.textContent = isEdit
+        ? 'Salvar alterações'
+        : (isPub ? 'Criar e Publicar' : 'Salvar Rascunho');
+    }
+
+    // Keep sidebar highlight aligned with create vs edit mode
+    if (activeView === 'builder') {
+      const targetKey = isEdit ? 'links' : 'create';
+      document.querySelectorAll('.nav-btn[data-view]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.view === targetKey);
+      });
+    }
   }
 
-  function loadSiteIntoEditor(site) {
+  function showPublishedBanner(slug) {
+    lastSavedSlug = slug;
+    const url = `${window.location.origin}/${slug}`;
+    if ($('publishedBannerUrl')) $('publishedBannerUrl').textContent = `souprivacy.com/${slug}`;
+    if ($('btnBannerOpen')) $('btnBannerOpen').href = `/${slug}`;
+    $('builderPublishedBanner')?.classList.remove('hidden');
+    if ($('btnBannerCopy')) {
+      $('btnBannerCopy').onclick = () => window.__copyLink(url);
+    }
+  }
+
+  function hidePublishedBanner() {
+    $('builderPublishedBanner')?.classList.add('hidden');
+  }
+
+  function startNewSite() {
+    currentSiteId = null;
+    hidePublishedBanner();
+    loadConfigIntoForm('', true, defaultSiteConfig());
+    setDirty(false);
+    syncBuilderHeader();
+  }
+
+  function loadSiteIntoEditor(site, { keepBanner = false } = {}) {
     currentSiteId = site.id;
-    $('siteSelector').value = site.id;
+    if (!keepBanner) hidePublishedBanner();
     loadConfigIntoForm(site.slug, site.is_published, site.config || defaultSiteConfig());
     setDirty(false);
+    syncBuilderHeader();
   }
 
   function duplicateCurrentSite() {
     currentSiteId = null;
-    $('siteSelector').value = '';
-    const curSlug = $('edSlug').value.trim();
+    hidePublishedBanner();
+    const curSlug = sanitizeSlug($('edSlug').value);
     $('edSlug').value = curSlug ? `${curSlug}-2` : '';
-    $('btnOpenLiveSite')?.classList.add('hidden');
     setDirty(true);
+    syncBuilderHeader();
     updateLivePreview();
-    toast('Modelo duplicado! Escolha o novo link e clique em Salvar e Publicar.', 'info');
+    toast('Link duplicado! Defina o novo endereço e clique em Criar e Publicar.', 'info');
   }
 
   function loadConfigIntoForm(slug, isPublished, cfg) {
@@ -1656,16 +1966,54 @@
     $('pmTabPosts')?.addEventListener('click', () => { phonePreviewMode = 'posts'; applyPhonePreviewMode(); });
     $('pmTabMedia')?.addEventListener('click', () => { phonePreviewMode = 'media'; applyPhonePreviewMode(); });
 
-    $('siteSelector').addEventListener('change', () => {
-      const s = mySites.find((x) => x.id === $('siteSelector').value);
-      if (s) loadSiteIntoEditor(s);
+    $('btnBackToLinks')?.addEventListener('click', () => {
+      if (hasUnsavedChanges) {
+        openModal({
+          title: 'Sair sem salvar?',
+          bodyHtml: 'Você possui alterações não salvas neste link. Deseja descartá-las e voltar para Meus Links?',
+          actions: [
+            { label: 'Continuar editando', className: 'btn btn-secondary btn-sm' },
+            { label: 'Voltar para Meus Links', className: 'btn btn-danger btn-sm', onClick: () => { setDirty(false); switchView('links'); } }
+          ]
+        });
+        return;
+      }
+      switchView('links');
     });
 
-    $('btnNewSite').addEventListener('click', startNewSite);
-    $('btnDuplicateSite').addEventListener('click', duplicateCurrentSite);
+    $('btnBuilderMore')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const menu = $('builderMoreMenu');
+      const open = menu.classList.toggle('hidden') === false;
+      $('btnBuilderMore').setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.dropdown-wrap')) closeBuilderDropdown();
+    });
+
+    $('btnMenuCopyLink')?.addEventListener('click', () => {
+      closeBuilderDropdown();
+      const slug = sanitizeSlug($('edSlug').value);
+      if (slug) window.__copyLink(`${window.location.origin}/${slug}`);
+    });
+
+    $('btnDuplicateSite')?.addEventListener('click', () => {
+      closeBuilderDropdown();
+      duplicateCurrentSite();
+    });
+
+    $('btnResetTemplate')?.addEventListener('click', () => {
+      closeBuilderDropdown();
+      startNewSite();
+      toast('Modelo padrão restaurado.', 'info');
+    });
+
+    $('btnBannerGoLinks')?.addEventListener('click', () => switchView('links'));
+    $('btnBannerCreateAnother')?.addEventListener('click', () => startNewSite());
 
     // Export / Import JSON
     $('btnExportConfig')?.addEventListener('click', () => {
+      closeBuilderDropdown();
       const cfg = collectBuilderConfig();
       const fname = `souprivacy-${cfg.slug || 'modelo'}.json`;
       downloadFile(fname, JSON.stringify(cfg, null, 2), 'application/json');
@@ -1673,6 +2021,7 @@
     });
 
     $('fileImportConfig')?.addEventListener('change', async (e) => {
+      closeBuilderDropdown();
       const file = e.target.files?.[0];
       if (!file) return;
       try {
@@ -1681,6 +2030,7 @@
         if (!parsed || typeof parsed !== 'object') throw new Error('Arquivo inválido');
         loadConfigIntoForm(parsed.slug || $('edSlug').value, $('edPublished').value !== 'false', parsed);
         setDirty(true);
+        syncBuilderHeader();
         toast('Configuração importada! Revise e clique em Salvar.', 'success');
       } catch (err) {
         toast('Arquivo JSON inválido.', 'error');
@@ -1798,17 +2148,17 @@
     });
 
     $('view-builder').addEventListener('input', (e) => {
-      if (e.target.matches('#siteSelector')) return;
       if (e.target.matches('[data-pf="mediaUrl"], [data-mf="mediaUrl"]')) {
         const img = e.target.closest('.upload-box')?.querySelector('.upload-preview');
         if (img && e.target.value) img.src = e.target.value;
       }
       setDirty(true);
+      syncBuilderHeader();
       updateLivePreview();
     });
 
     $('view-builder').addEventListener('change', (e) => {
-      if (e.target.matches('#siteSelector')) return;
+      if (e.target.matches('#fileImportConfig, #fileAvatar, #fileBanner, #fileBulkMedia')) return;
       if (e.target.matches('[data-pf="blurMedia"], [data-mf="blurMedia"]')) {
         const img = e.target.closest('.item-card')?.querySelector('.upload-preview');
         if (img) img.classList.toggle('blurred', e.target.checked);
@@ -1830,6 +2180,7 @@
         }
       }
       setDirty(true);
+      syncBuilderHeader();
       updateLivePreview();
     });
 
@@ -1856,10 +2207,11 @@
 
     if (isDemoMode || !awsCfg) {
       const isPub = $('edPublished').value === 'true';
+      const nowIso = new Date().toISOString();
       if (currentSiteId) {
         const idx = mySites.findIndex((s) => s.id === currentSiteId);
         if (idx >= 0) {
-          mySites[idx] = { ...mySites[idx], slug, config, is_published: isPub };
+          mySites[idx] = { ...mySites[idx], slug, config, is_published: isPub, updated_at: nowIso };
         }
       } else {
         const newId = 'demo-site-' + Date.now();
@@ -1870,14 +2222,17 @@
           slug,
           config,
           is_published: isPub,
-          created_at: new Date().toISOString()
+          created_at: nowIso,
+          updated_at: nowIso
         });
       }
       setDirty(false);
+      syncBuilderHeader();
+      showPublishedBanner(slug);
       renderDashboardSites();
+      renderLinksView();
       populateSiteSelectors();
-      $('siteSelector').value = currentSiteId;
-      toast(`Salvo localmente (demo) em souprivacy.com/${slug}!`, 'success');
+      toast(`Link salvo (demo) em souprivacy.com/${slug}!`, 'success');
       return;
     }
 
@@ -1898,16 +2253,18 @@
     });
 
     btn.disabled = false;
-    btn.textContent = 'Salvar e Publicar';
 
     if (!res.ok) {
+      syncBuilderHeader();
       toast('Erro ao salvar: ' + (res.data?.error || ''), 'error');
       return;
     }
 
     currentSiteId = res.data.site.id;
     setDirty(false);
-    toast(`Site publicado em souprivacy.com/${slug}!`, 'success');
+    syncBuilderHeader();
+    showPublishedBanner(slug);
+    toast(`Link publicado em souprivacy.com/${slug}!`, 'success');
     await loadSites();
   }
 
@@ -1990,6 +2347,7 @@
       myEvents = res.data?.events || [];
       renderMetrics();
       renderDashboardSites();
+      renderLinksView();
     }
   }
 

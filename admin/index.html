@@ -6,7 +6,7 @@
   <meta name="description" content="Painel administrativo SouPrivacy para gerenciar sites, gateway PIX, métricas em tempo real e usuários.">
   <title>Admin | SouPrivacy</title>
   <link rel="icon" href="/exclusiivip/images/faviconV2.png" type="image/png">
-  <link rel="stylesheet" href="/admin/admin.css?v=20261229a">
+  <link rel="stylesheet" href="/admin/admin.css?v=20261229c">
 </head>
 <body>
 
@@ -121,22 +121,29 @@
 
         <button class="btn btn-primary sidebar-cta" type="button" onclick="irParaNovoSite()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-          Criar novo site
+          Criar novo link
         </button>
 
         <nav class="nav-list" id="sidebarNav" aria-label="Navegação principal">
-          <div class="nav-section-label">Principal</div>
+          <div class="nav-section-label">Visão Geral</div>
           <button class="nav-btn active" data-view="dashboard" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
             Dashboard
           </button>
-          <button class="nav-btn" data-view="builder" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            Criação de Sites
-          </button>
           <button class="nav-btn" data-view="metrics" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
             Métricas
+          </button>
+
+          <div class="nav-section-label">Links & Sites</div>
+          <button class="nav-btn" data-view="links" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Meus Links
+            <span class="nav-badge subtle" id="linksCountBadge">0</span>
+          </button>
+          <button class="nav-btn" data-view="create" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Criar Novo Link
           </button>
 
           <div class="nav-section-label">Pagamentos</div>
@@ -181,16 +188,16 @@
             <div class="page-head">
               <div>
                 <h1 class="page-title" id="dashGreeting">Dashboard</h1>
-                <p class="page-sub" id="dashSubtitle">Resumo geral dos seus sites, funil de conversão e faturamento PIX.</p>
+                <p class="page-sub" id="dashSubtitle">Resumo geral dos seus links, funil de conversão e faturamento PIX.</p>
               </div>
               <div class="page-actions">
-                <button class="btn btn-secondary" type="button" id="btnDashToMetrics">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-                  Ver métricas
+                <button class="btn btn-secondary" type="button" id="btnDashToLinks">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  Meus Links
                 </button>
                 <button class="btn btn-primary" type="button" onclick="irParaNovoSite()">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                  Criar novo site
+                  Criar novo link
                 </button>
               </div>
             </div>
@@ -271,20 +278,8 @@
 
             <div class="card">
               <div class="card-title">
-                <span>Meus Sites <span class="card-sub" id="dashSitesCount" style="margin-left:6px">0 sites</span></span>
-              </div>
-              <div class="toolbar">
-                <div class="toolbar-group">
-                  <div class="search-input-wrap">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                    <input class="form-input" id="dashSiteSearch" type="search" placeholder="Buscar por nome ou link...">
-                  </div>
-                  <div class="filter-pills" id="dashSiteStatusFilter">
-                    <button class="filter-pill active" data-status="all" type="button">Todos</button>
-                    <button class="filter-pill" data-status="published" type="button">Publicados</button>
-                    <button class="filter-pill" data-status="draft" type="button">Rascunhos</button>
-                  </div>
-                </div>
+                <span>Links Recentes <span class="card-sub" id="dashSitesCount" style="margin-left:6px">0 links</span></span>
+                <button class="btn btn-secondary btn-sm" type="button" id="btnDashManageLinks">Gerenciar em Meus Links →</button>
               </div>
               <div class="table-wrap">
                 <table>
@@ -304,27 +299,165 @@
             </div>
           </section>
 
-          <!-- 2. CRIAÇÃO DE SITES -->
+          <!-- 2. MEUS LINKS (LINKS PRONTOS) -->
+          <section id="view-links" class="view-section hidden">
+            <div class="page-head">
+              <div>
+                <h1 class="page-title">Meus Links</h1>
+                <p class="page-sub">Todos os seus links já criados, organizados para copiar, acompanhar ou editar.</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn btn-primary" type="button" onclick="irParaNovoSite()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                  Criar novo link
+                </button>
+              </div>
+            </div>
+
+            <div class="links-summary-grid">
+              <div class="links-summary-card">
+                <div>
+                  <div class="links-summary-label">Total de Links</div>
+                  <div class="links-summary-val" id="linksTotalCount">0</div>
+                </div>
+                <span class="kpi-icon orange">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </span>
+              </div>
+              <div class="links-summary-card">
+                <div>
+                  <div class="links-summary-label">Publicados (Online)</div>
+                  <div class="links-summary-val" id="linksPublishedCount">0</div>
+                </div>
+                <span class="kpi-icon green">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </span>
+              </div>
+              <div class="links-summary-card">
+                <div>
+                  <div class="links-summary-label">Rascunhos (Ocultos)</div>
+                  <div class="links-summary-val" id="linksDraftCount">0</div>
+                </div>
+                <span class="kpi-icon amber">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="card" style="padding:14px 16px;margin-bottom:18px">
+              <div class="toolbar" style="margin-bottom:0">
+                <div class="toolbar-group">
+                  <div class="search-input-wrap">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input class="form-input" id="linksSearch" type="search" placeholder="Buscar por nome, @usuário ou link...">
+                  </div>
+                  <div class="filter-pills" id="linksStatusFilter">
+                    <button class="filter-pill active" data-status="all" type="button">Todos</button>
+                    <button class="filter-pill" data-status="published" type="button">Publicados</button>
+                    <button class="filter-pill" data-status="draft" type="button">Rascunhos</button>
+                  </div>
+                </div>
+                <div class="toolbar-group">
+                  <select class="form-select" id="linksSort" style="width:auto;min-width:165px" aria-label="Ordenar links">
+                    <option value="recent">Mais recentes</option>
+                    <option value="revenue_desc">Maior faturamento</option>
+                    <option value="paid_desc">Mais PIX pagos</option>
+                    <option value="name_asc">Nome (A-Z)</option>
+                  </select>
+                  <div class="filter-pills" id="linksViewMode">
+                    <button class="filter-pill active" data-vmode="cards" type="button" title="Visualização em cards">Cards</button>
+                    <button class="filter-pill" data-vmode="list" type="button" title="Visualização em lista">Lista</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="linksCardsGrid" class="links-grid"></div>
+
+            <div id="linksListCard" class="card hidden">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Modelo</th>
+                      <th>Link</th>
+                      <th>Status</th>
+                      <th>Views</th>
+                      <th>PIX Pagos</th>
+                      <th>Faturamento</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="linksTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. CRIAR / EDITAR LINK -->
           <section id="view-builder" class="view-section hidden">
             <div class="page-head">
               <div>
+                <div class="builder-back-row">
+                  <button class="back-link-btn" type="button" id="btnBackToLinks">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+                    Voltar para Meus Links
+                  </button>
+                  <span class="status-pill info" id="builderModePill">Novo Link</span>
+                  <span class="builder-slug-chip hidden" id="builderSlugChip"></span>
+                </div>
                 <h1 class="page-title">
-                  Criação de Sites
+                  <span id="builderTitle">Criar Novo Link</span>
                   <span class="unsaved-badge hidden" id="unsavedBadge">Alterações não salvas</span>
                 </h1>
-                <p class="page-sub">Personalize perfil, planos, postagens, mídias e pós-pagamento com preview em tempo real.</p>
+                <p class="page-sub" id="builderSubtitle">Configure perfil, planos, postagens e publique seu novo link.</p>
               </div>
               <div class="page-actions">
-                <select class="form-select" id="siteSelector" style="width:auto;min-width:190px" aria-label="Selecionar site"></select>
-                <button class="btn btn-secondary btn-sm" type="button" id="btnNewSite">+ Novo</button>
-                <button class="btn btn-secondary btn-sm" type="button" id="btnDuplicateSite">Duplicar</button>
-                <button class="btn btn-secondary btn-sm" type="button" id="btnExportConfig" title="Exportar configuração JSON">Exportar</button>
-                <label class="btn btn-secondary btn-sm" title="Importar configuração JSON" style="margin:0">
-                  Importar
-                  <input type="file" accept="application/json" id="fileImportConfig" style="display:none">
-                </label>
                 <a class="btn btn-secondary btn-sm hidden" id="btnOpenLiveSite" href="#" target="_blank" rel="noopener">Abrir site ↗</a>
-                <button class="btn btn-primary" type="button" id="btnSaveSite">Salvar e Publicar</button>
+                <div class="dropdown-wrap">
+                  <button class="btn btn-secondary btn-sm" type="button" id="btnBuilderMore" aria-haspopup="true" aria-expanded="false">
+                    Opções
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="dropdown-menu hidden" id="builderMoreMenu" role="menu">
+                    <button class="dropdown-item hidden" type="button" id="btnMenuCopyLink">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      Copiar link público
+                    </button>
+                    <button class="dropdown-item hidden" type="button" id="btnDuplicateSite">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                      Duplicar como novo link
+                    </button>
+                    <div class="dropdown-sep hidden" id="builderMenuSep"></div>
+                    <button class="dropdown-item" type="button" id="btnExportConfig">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      Exportar configuração (JSON)
+                    </button>
+                    <label class="dropdown-item" style="margin:0">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                      Importar configuração (JSON)
+                      <input type="file" accept="application/json" id="fileImportConfig" style="display:none">
+                    </label>
+                    <button class="dropdown-item" type="button" id="btnResetTemplate">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                      Restaurar modelo padrão
+                    </button>
+                  </div>
+                </div>
+                <button class="btn btn-primary" type="button" id="btnSaveSite">Criar e Publicar</button>
+              </div>
+            </div>
+
+            <div class="published-banner hidden" id="builderPublishedBanner">
+              <div class="published-banner-info">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <span>Link salvo e pronto: <strong id="publishedBannerUrl">souprivacy.com/...</strong></span>
+              </div>
+              <div class="published-banner-actions">
+                <button class="btn btn-secondary btn-xs" type="button" id="btnBannerCopy">Copiar link</button>
+                <a class="btn btn-secondary btn-xs" id="btnBannerOpen" href="#" target="_blank" rel="noopener">Abrir ↗</a>
+                <button class="btn btn-secondary btn-xs" type="button" id="btnBannerGoLinks">Ver em Meus Links</button>
+                <button class="btn btn-primary btn-xs" type="button" id="btnBannerCreateAnother">+ Criar outro</button>
               </div>
             </div>
 
@@ -922,6 +1055,6 @@
   </div>
 
   <div class="toast" id="adminToast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20261229a"></script>
+  <script src="/admin/admin.js?v=20261229c"></script>
 </body>
 </html>
