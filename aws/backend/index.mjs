@@ -5,6 +5,7 @@ import {
   GetCommand,
   PutCommand,
   UpdateCommand,
+  DeleteCommand,
   QueryCommand,
   ScanCommand
 } from '@aws-sdk/lib-dynamodb';
@@ -624,6 +625,42 @@ export async function handler(event) {
       };
       await ddb.send(new PutCommand({ TableName: SITES_TABLE, Item: item }));
       return json(200, { site: { id: item.siteId, user_id: item.userId, ...item } });
+    }
+
+    if ((path === '/api/my/sites' || path.startsWith('/api/my/sites/')) && method === 'DELETE') {
+      const pathId = path.startsWith('/api/my/sites/') ? decodeURIComponent(path.slice('/api/my/sites/'.length)).trim() : '';
+      const siteId = String(pathId || query.id || body.id || '').trim();
+      if (!siteId) return json(400, { error: 'ID do link obrigatório.' });
+
+      const existing = await ddb.send(new GetCommand({ TableName: SITES_TABLE, Key: { siteId } }));
+      const site = existing.Item;
+      if (!site) return json(404, { error: 'Link não encontrado.' });
+
+      const isSuperAdmin = profile.role === 'super_admin';
+      if (site.userId !== profile.userId && !isSuperAdmin) {
+        return json(403, { error: 'Sem permissão para excluir este link.' });
+      }
+
+      await ddb.send(new DeleteCommand({ TableName: SITES_TABLE, Key: { siteId } }));
+
+      // Remove referência do link excluído nos gateways do dono (scope_mode === 'selected')
+      try {
+        const gwRes = await ddb.send(new QueryCommand({
+          TableName: GATEWAYS_TABLE,
+          KeyConditionExpression: 'userId = :u',
+          ExpressionAttributeValues: { ':u': site.userId }
+        }));
+        for (const g of (gwRes.Items || [])) {
+          if (Array.isArray(g.site_ids) && g.site_ids.includes(siteId)) {
+            await ddb.send(new PutCommand({
+              TableName: GATEWAYS_TABLE,
+              Item: { ...g, site_ids: g.site_ids.filter((id) => id !== siteId), updated_at: new Date().toISOString() }
+            }));
+          }
+        }
+      } catch (_) {}
+
+      return json(200, { ok: true, deleted: siteId });
     }
 
     // Meus Gateways (Multi-gateway com ordem de cobrança, pausa e roteamento por link)

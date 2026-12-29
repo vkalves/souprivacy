@@ -3740,3 +3740,7 @@ tbody tr:last-child td {
     display: none;
   }
 }
+
+.dropdown-item.danger{color:var(--red-ink)}
+.dropdown-item.danger svg{color:var(--red)}
+.dropdown-item.danger:hover{background:var(--red-soft)}
