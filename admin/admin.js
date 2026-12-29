@@ -56,6 +56,10 @@
   let myGateways = [];
   let gwBackendSupportsMulti = true;
   let editingGatewayProvider = null;
+  let dashPeriod = 'today';
+  let dashHistoryDays = 7;
+  let dashCustomStart = '';
+  let dashCustomEnd = '';
   let gwModalScope = 'all';
   let currentSiteId = null;
   let editorPosts = [];
@@ -584,10 +588,15 @@
   }
 
   function updateGreeting() {
-    const firstName = String(profile?.full_name || 'Criador').split(' ')[0];
+    const displayName = String(profile?.full_name || profile?.email?.split('@')[0] || 'Criador').trim();
     const hour = new Date().getHours();
     const saudacao = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-    $('dashGreeting').textContent = `${saudacao}, ${firstName}`;
+    if ($('dashGreetingKicker')) $('dashGreetingKicker').textContent = saudacao;
+    if ($('dashGreeting')) $('dashGreeting').textContent = displayName;
+    if ($('dashDateLabel')) {
+      const dateStr = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+      $('dashDateLabel').textContent = dateStr.toUpperCase();
+    }
   }
 
   async function loadProfileAndBoot() {
@@ -894,7 +903,318 @@
 
     $('btnDashToLinks')?.addEventListener('click', () => switchView('links'));
     $('btnDashManageLinks')?.addEventListener('click', () => switchView('links'));
+    $('btnDashToMetrics')?.addEventListener('click', () => switchView('metrics'));
+
+    $('dashPeriodBar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dash2-pill');
+      if (!btn) return;
+      dashPeriod = btn.dataset.period || 'today';
+      document.querySelectorAll('#dashPeriodBar .dash2-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      $('dashCustomRange')?.classList.toggle('hidden', dashPeriod !== 'custom');
+      renderNewDashboard();
+    });
+
+    $('dashDateStart')?.addEventListener('change', (e) => {
+      dashCustomStart = e.target.value;
+      renderNewDashboard();
+    });
+    $('dashDateEnd')?.addEventListener('change', (e) => {
+      dashCustomEnd = e.target.value;
+      renderNewDashboard();
+    });
+
+    $('dashHistoryToggle')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dash2-seg-btn');
+      if (!btn) return;
+      dashHistoryDays = Number(btn.dataset.days) === 30 ? 30 : 7;
+      document.querySelectorAll('#dashHistoryToggle .dash2-seg-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderDashSalesSpline();
+    });
+
+    $('btnDashLiveRefresh')?.addEventListener('click', async () => {
+      const btn = $('btnDashLiveRefresh');
+      if (btn) btn.style.opacity = '0.6';
+      await loadMetrics();
+      if (btn) btn.style.opacity = '1';
+      toast('Dashboard atualizado!', 'info');
+    });
     $('btnGoGatewayAlert')?.addEventListener('click', () => switchView('gateway'));
+  }
+
+  function filterDashEvents(events) {
+    if (dashPeriod === 'all') return events;
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    let from = 0;
+    let to = Infinity;
+
+    if (dashPeriod === 'today') {
+      from = startOfToday;
+    } else if (dashPeriod === 'yesterday') {
+      from = startOfToday - 86400000;
+      to = startOfToday;
+    } else if (dashPeriod === '7d') {
+      from = startOfToday - 6 * 86400000;
+    } else if (dashPeriod === '30d') {
+      from = startOfToday - 29 * 86400000;
+    } else if (dashPeriod === 'month') {
+      from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    } else if (dashPeriod === 'custom') {
+      if (dashCustomStart) from = new Date(dashCustomStart + 'T00:00:00').getTime();
+      if (dashCustomEnd) to = new Date(dashCustomEnd + 'T23:59:59.999').getTime();
+    }
+
+    return events.filter((ev) => {
+      const ts = new Date(ev.created_at).getTime();
+      return Number.isFinite(ts) && ts >= from && ts <= to;
+    });
+  }
+
+  function formatCompactAxis(val) {
+    if (val >= 1000) {
+      const k = val / 1000;
+      return Number.isInteger(k) ? `${k}k` : `${k.toFixed(1).replace('.', ',')}k`;
+    }
+    return String(Math.round(val));
+  }
+
+  function buildSmoothPath(pts, minY = 0, maxY = 9999) {
+    if (pts.length === 0) return '';
+    if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    const clampY = (y) => Math.max(minY, Math.min(maxY, y));
+    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2] || p2;
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function renderDashSalesSpline() {
+    const stage = $('dashSalesSpline');
+    if (!stage) return;
+
+    const daysCount = dashHistoryDays === 30 ? 30 : 7;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const buckets = [];
+    for (let i = daysCount - 1; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * 86400000);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      buckets.push({ key, label, rev: 0, paid: 0 });
+    }
+    const byKey = Object.fromEntries(buckets.map((b) => [b.key, b]));
+
+    myEvents.forEach((ev) => {
+      if (ev.event_type !== 'pix_paid') return;
+      const d = new Date(ev.created_at);
+      if (!Number.isFinite(d.getTime())) return;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (byKey[key]) {
+        byKey[key].rev += Number(ev.amount || 0);
+        byKey[key].paid += 1;
+      }
+    });
+
+    const totalPeriod = buckets.reduce((a, b) => a + b.rev, 0);
+    const avgPeriod = totalPeriod / daysCount;
+    let best = buckets[0];
+    buckets.forEach((b) => { if (b.rev > best.rev) best = b; });
+
+    if ($('dashHistTotal')) $('dashHistTotal').textContent = brl(totalPeriod);
+    if ($('dashHistBest')) $('dashHistBest').textContent = brl(best.rev);
+    if ($('dashHistBestDay')) $('dashHistBestDay').textContent = best.rev > 0 ? `· ${best.label}` : '';
+    if ($('dashHistAvg')) $('dashHistAvg').textContent = brl(avgPeriod);
+
+    const W = 680;
+    const H = 250;
+    const padL = 42;
+    const padR = 18;
+    const padT = 18;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const rawMax = Math.max(...buckets.map((b) => b.rev), 0);
+    let yMax = 300;
+    if (rawMax > 0) {
+      const mag = Math.pow(10, Math.floor(Math.log10(rawMax)));
+      yMax = Math.ceil((rawMax * 1.18) / mag) * mag;
+      if (yMax < 30) yMax = 30;
+    }
+
+    const pts = buckets.map((b, idx) => {
+      const x = padL + (buckets.length === 1 ? plotW / 2 : (idx / (buckets.length - 1)) * plotW);
+      const y = padT + plotH - Math.min(1, b.rev / yMax) * plotH;
+      return { x, y, ...b };
+    });
+
+    const linePath = buildSmoothPath(pts, padT, padT + plotH);
+    const areaPath = pts.length
+      ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+      : '';
+
+    const yTicks = [0, 1 / 3, 2 / 3, 1].map((t) => {
+      const val = yMax * t;
+      const y = padT + plotH - t * plotH;
+      return `
+        <line class="dash2-grid-line" x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"/>
+        <text class="dash2-axis-label" x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end">${escapeHtml(formatCompactAxis(val))}</text>`;
+    }).join('');
+
+    const stepX = daysCount === 30 ? 5 : 1;
+    const xTicks = pts.map((pt, i) => {
+      if (i % stepX !== 0 && i !== pts.length - 1) return '';
+      return `<text class="dash2-axis-label" x="${pt.x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${escapeHtml(pt.label)}</text>`;
+    }).join('');
+
+    const last = pts[pts.length - 1];
+    const hitTargets = pts.map((pt, i) => `
+      <circle class="dash2-spline-hit" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="16"
+        data-tip="${escapeHtml(`${pt.label}: ${brl(pt.rev)} (${pt.paid} venda${pt.paid === 1 ? '' : 's'})`)}"
+        data-idx="${i}"/>`).join('');
+
+    stage.innerHTML = `
+      <div class="dash2-spline-tooltip" id="dashSplineTooltip"></div>
+      <svg class="dash2-spline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico de histórico de vendas">
+        <defs>
+          <linearGradient id="dash2AreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ef233c" stop-opacity="0.26"/>
+            <stop offset="100%" stop-color="#ef233c" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        ${yTicks}
+        ${xTicks}
+        <path d="${areaPath}" fill="url(#dash2AreaGrad)"/>
+        <path class="dash2-spline-line" d="${linePath}"/>
+        ${last ? `<circle class="dash2-spline-dot" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="5"/>` : ''}
+        ${hitTargets}
+      </svg>`;
+
+    const tip = stage.querySelector('#dashSplineTooltip');
+    stage.querySelectorAll('.dash2-spline-hit').forEach((circle) => {
+      circle.addEventListener('mouseenter', () => {
+        if (!tip) return;
+        tip.textContent = circle.dataset.tip || '';
+        tip.classList.add('visible');
+      });
+      circle.addEventListener('mouseleave', () => {
+        tip?.classList.remove('visible');
+      });
+    });
+  }
+
+  function renderNewDashboard() {
+    updateGreeting();
+    const periodEvents = filterDashEvents(myEvents);
+
+    let views = 0, pixGen = 0, pixPaid = 0, revenue = 0;
+    periodEvents.forEach((e) => {
+      if (e.event_type === 'pageview') views++;
+      else if (e.event_type === 'pix_generated') pixGen++;
+      else if (e.event_type === 'pix_paid') {
+        pixPaid++;
+        revenue += Number(e.amount || 0);
+      }
+    });
+
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const todayTs = startOfToday.getTime();
+    let todayViews = 0;
+    myEvents.forEach((e) => {
+      if (e.event_type === 'pageview' && new Date(e.created_at).getTime() >= todayTs) todayViews++;
+    });
+
+    const avgTicket = pixPaid > 0 ? revenue / pixPaid : 0;
+    const convRatio = pixGen > 0 ? Math.min(1, pixPaid / pixGen) : 0;
+    const convPctNum = Math.round(convRatio * 100);
+
+    if ($('dashApprovedRev')) $('dashApprovedRev').textContent = brl(revenue);
+    if ($('dashApprovedCount')) $('dashApprovedCount').textContent = String(pixPaid);
+    if ($('dashAvgTicket')) $('dashAvgTicket').textContent = brl(avgTicket);
+    if ($('dashConvPct')) $('dashConvPct').textContent = `${convPctNum}%`;
+    if ($('dashConvSub')) $('dashConvSub').innerHTML = `de <strong>${pixGen}</strong> PIX gerado${pixGen === 1 ? '' : 's'} no período`;
+    if ($('dashConvRing')) {
+      const circ = 2 * Math.PI * 56;
+      $('dashConvRing').style.strokeDasharray = circ.toFixed(2);
+      $('dashConvRing').style.strokeDashoffset = (circ * (1 - convRatio)).toFixed(2);
+    }
+
+    if ($('dashTotalViews')) $('dashTotalViews').textContent = String(views);
+    if ($('dashTodayViews')) $('dashTodayViews').textContent = String(todayViews);
+
+    const visitConv = views > 0 ? `${Math.round((pixPaid / views) * 100)}%` : '0%';
+    const viewsPerSale = pixPaid > 0 ? String(Math.max(1, Math.round(views / pixPaid))) : '—';
+    const publishedLinks = mySites.filter((st) => st.is_published !== false).length;
+    if ($('dashVisitConv')) $('dashVisitConv').textContent = visitConv;
+    if ($('dashViewsPerSale')) $('dashViewsPerSale').textContent = viewsPerSale;
+    if ($('dashActiveLinks')) $('dashActiveLinks').textContent = String(publishedLinks);
+
+    renderDashSalesSpline();
+
+    // Log de Atividade (últimos 20 eventos)
+    const logEl = $('dashActivityLog');
+    if (logEl) {
+      const siteMap = Object.fromEntries(mySites.map((st) => [st.id || st.siteId, st]));
+      const recent = [...myEvents]
+        .filter((ev) => ['pix_paid', 'pix_generated', 'pageview'].includes(ev.event_type))
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .slice(0, 20);
+
+      if (recent.length === 0) {
+        logEl.innerHTML = `<div class="dash2-log-empty">Nenhuma atividade registrada ainda.</div>`;
+      } else {
+        logEl.innerHTML = recent.map((ev) => {
+          const st = siteMap[ev.siteId || ev.site_id];
+          const siteLabel = st?.config?.displayName || (st?.slug ? `/${st.slug}` : 'Link');
+          const dt = new Date(ev.created_at);
+          const hhmm = Number.isFinite(dt.getTime()) ? dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+          const ddmm = Number.isFinite(dt.getTime()) ? dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+
+          if (ev.event_type === 'pix_paid') {
+            return `<div class="dash2-log-item">
+              <span class="dash2-log-badge paid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg></span>
+              <div class="dash2-log-main">
+                <div class="dash2-log-title paid">PIX Aprovado</div>
+                <div class="dash2-log-desc">${escapeHtml(brl(Number(ev.amount || 0)))} · ${escapeHtml(siteLabel)}</div>
+              </div>
+              <div class="dash2-log-time"><strong>${hhmm}</strong><span>${ddmm}</span></div>
+            </div>`;
+          }
+          if (ev.event_type === 'pix_generated') {
+            return `<div class="dash2-log-item">
+              <span class="dash2-log-badge pix"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/></svg></span>
+              <div class="dash2-log-main">
+                <div class="dash2-log-title pix">PIX Gerado</div>
+                <div class="dash2-log-desc">${escapeHtml(brl(Number(ev.amount || 0)))} · ${escapeHtml(siteLabel)}</div>
+              </div>
+              <div class="dash2-log-time"><strong>${hhmm}</strong><span>${ddmm}</span></div>
+            </div>`;
+          }
+          return `<div class="dash2-log-item">
+            <span class="dash2-log-badge view"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+            <div class="dash2-log-main">
+              <div class="dash2-log-title">Nova Visita</div>
+              <div class="dash2-log-desc">Acessou ${escapeHtml(siteLabel)}</div>
+            </div>
+            <div class="dash2-log-time"><strong>${hhmm}</strong><span>${ddmm}</span></div>
+          </div>`;
+        }).join('');
+      }
+    }
   }
 
   function renderDashboardCharts(events) {
@@ -1202,8 +1522,13 @@
 
   function renderDashboardSites() {
     updateLinksCountBadges();
-    $('dashSitesCount').textContent = `${mySites.length} link${mySites.length === 1 ? '' : 's'}`;
+    if ($('dashActiveLinks')) {
+      const published = mySites.filter((st) => st.is_published !== false).length;
+      $('dashActiveLinks').textContent = String(published);
+    }
+    if ($('dashSitesCount')) $('dashSitesCount').textContent = `${mySites.length} link${mySites.length === 1 ? '' : 's'}`;
     const body = $('dashSitesBody');
+    if (!body) return;
     if (mySites.length === 0) {
       body.innerHTML = `<tr><td colspan="6"><div class="empty-state">
         <div class="empty-state-title">Nenhum link criado ainda</div>
@@ -3052,16 +3377,17 @@
       }
     });
 
-    $('kpiViews').textContent = views;
-    $('kpiCtrHint').textContent = `CTR de planos: ${pct(clicks, views)}`;
-    $('kpiClicks').textContent = clicks;
-    $('kpiCheckoutRate').textContent = `Início de checkout: ${pct(pixGen, clicks)}`;
-    $('kpiPixGen').textContent = pixGen;
-    $('kpiPixPaidHint').textContent = `${pixPaid} confirmados`;
-    $('kpiRevenue').textContent = brl(revenue);
+    if ($('kpiViews')) $('kpiViews').textContent = views;
+    if ($('kpiCtrHint')) $('kpiCtrHint').textContent = `CTR de planos: ${pct(clicks, views)}`;
+    if ($('kpiClicks')) $('kpiClicks').textContent = clicks;
+    if ($('kpiCheckoutRate')) $('kpiCheckoutRate').textContent = `Início de checkout: ${pct(pixGen, clicks)}`;
+    if ($('kpiPixGen')) $('kpiPixGen').textContent = pixGen;
+    if ($('kpiPixPaidHint')) $('kpiPixPaidHint').textContent = `${pixPaid} confirmados`;
+    if ($('kpiRevenue')) $('kpiRevenue').textContent = brl(revenue);
     const ticket = pixPaid > 0 ? revenue / pixPaid : 0;
-    $('kpiConversion').textContent = `Conversão PIX: ${pct(pixPaid, pixGen)} · Ticket: ${brl(ticket)}`;
+    if ($('kpiConversion')) $('kpiConversion').textContent = `Conversão PIX: ${pct(pixPaid, pixGen)} · Ticket: ${brl(ticket)}`;
 
+    renderNewDashboard();
     renderDashboardCharts(myEvents);
 
     // Metrics view (filtered by period + site)
