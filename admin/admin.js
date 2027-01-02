@@ -4,6 +4,9 @@
   let awsCfg = null; // { provider: 'aws', apiBase, region, cognitoClientId, cognitoUserPoolId }
   let isDemoMode = false;
   let idToken = localStorage.getItem('sp_aws_id_token') || '';
+  let refreshToken = localStorage.getItem('sp_aws_refresh_token') || '';
+  let refreshInFlight = null;
+  let reauthPromise = null;
   let profile = null;
   let mySites = [];
   let myEvents = [];
@@ -164,7 +167,10 @@
   }
 
   // ---------- Modal ----------
-  function openModal({ title, bodyHtml, actions = [] }) {
+  let modalOnClose = null;
+
+  function openModal({ title, bodyHtml, actions = [], onClose = null }) {
+    modalOnClose = typeof onClose === 'function' ? onClose : null;
     $('modalTitle').textContent = title || 'Confirmação';
     $('modalBody').innerHTML = bodyHtml || '';
     const foot = $('modalFoot');
@@ -185,6 +191,9 @@
 
   function closeModal() {
     $('adminModal')?.classList.add('hidden');
+    const cb = modalOnClose;
+    modalOnClose = null;
+    if (cb) cb();
   }
 
   function setupModalEvents() {
@@ -307,18 +316,210 @@
     return raw || fallback;
   }
 
-  async function apiFetch(path, { method = 'GET', body } = {}) {
-    const base = awsCfg?.apiBase || '';
-    const r = await fetch(`${base}${path}`, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined
+  function persistSessionTokens(newIdToken, newRefreshToken) {
+    if (newIdToken) {
+      idToken = newIdToken;
+      localStorage.setItem('sp_aws_id_token', idToken);
+    }
+    if (newRefreshToken) {
+      refreshToken = newRefreshToken;
+      localStorage.setItem('sp_aws_refresh_token', refreshToken);
+    }
+  }
+
+  function getJwtExpMs(token) {
+    try {
+      const parts = String(token || '').split('.');
+      if (parts.length !== 3) return 0;
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+      const payload = JSON.parse(atob(b64 + pad));
+      return Number(payload?.exp || 0) * 1000;
+    } catch {
+      return 0;
+    }
+  }
+
+  function isTokenExpiringSoon(token, bufferMs = 5 * 60 * 1000) {
+    const expMs = getJwtExpMs(token);
+    if (!expMs) return true;
+    return Date.now() + bufferMs >= expMs;
+  }
+
+  async function refreshIdToken({ force = false } = {}) {
+    if (!awsCfg?.cognitoClientId || !refreshToken) return false;
+    if (!force && idToken && !isTokenExpiringSoon(idToken)) return true;
+    if (refreshInFlight) return refreshInFlight;
+
+    refreshInFlight = (async () => {
+      try {
+        const res = await cognitoCall('InitiateAuth', {
+          AuthFlow: 'REFRESH_TOKEN_AUTH',
+          ClientId: awsCfg.cognitoClientId,
+          AuthParameters: { REFRESH_TOKEN: refreshToken }
+        });
+        const newId = res?.AuthenticationResult?.IdToken;
+        if (!newId) return false;
+        persistSessionTokens(newId, res?.AuthenticationResult?.RefreshToken);
+        return true;
+      } catch (err) {
+        const code = String(err?.code || '');
+        if (code === 'NotAuthorizedException' || code === 'InvalidParameterException') {
+          refreshToken = '';
+          localStorage.removeItem('sp_aws_refresh_token');
+        }
+        return false;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+
+    return refreshInFlight;
+  }
+
+  function promptInlineReauth() {
+    if (reauthPromise) return reauthPromise;
+    if (!awsCfg || !profile) return Promise.resolve(false);
+
+    reauthPromise = new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        reauthPromise = null;
+        resolve(ok);
+      };
+
+      const emailVal = String(profile?.email || '').trim();
+      openModal({
+        title: 'Sessão expirada',
+        bodyHtml: `
+          <p style="margin-bottom:14px;color:var(--text-muted);font-size:13.5px;line-height:1.45">
+            Sua sessão expirou. Confirme sua senha abaixo para continuar sem perder suas alterações.
+          </p>
+          <form id="reauthForm" style="display:flex;flex-direction:column;gap:10px">
+            <div class="form-group">
+              <label class="form-label">E-mail</label>
+              <input class="form-input" id="reauthEmail" type="email" value="${escapeHtml(emailVal)}" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Senha</label>
+              <input class="form-input" id="reauthPassword" type="password" placeholder="Digite sua senha" autocomplete="current-password" required>
+            </div>
+            <div id="reauthError" class="hidden" style="color:var(--red);font-size:12.5px;font-weight:600"></div>
+          </form>
+        `,
+        onClose: () => finish(false),
+        actions: [
+          {
+            label: 'Sair da conta',
+            className: 'btn btn-secondary btn-sm',
+            onClick: () => {
+              finish(false);
+              logout();
+            }
+          },
+          {
+            label: 'Continuar sessão',
+            className: 'btn btn-primary btn-sm',
+            close: false,
+            onClick: () => {
+              const f = $('reauthForm');
+              if (f && typeof f.requestSubmit === 'function') {
+                f.requestSubmit();
+              } else if (f) {
+                f.dispatchEvent(new Event('submit', { cancelable: true }));
+              }
+            }
+          }
+        ]
+      });
+
+      const form = $('reauthForm');
+      setTimeout(() => $('reauthPassword')?.focus(), 60);
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = ($('reauthEmail')?.value || '').trim().toLowerCase();
+        const password = $('reauthPassword')?.value || '';
+        const errEl = $('reauthError');
+        const submitBtn = $('modalFoot')?.querySelector('.btn-primary');
+        if (!email || !password) {
+          if (errEl) {
+            errEl.textContent = 'Informe seu e-mail e senha.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        if (errEl) errEl.classList.add('hidden');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Entrando...';
+        }
+        try {
+          const res = await cognitoCall('InitiateAuth', {
+            AuthFlow: 'USER_PASSWORD_AUTH',
+            ClientId: awsCfg.cognitoClientId,
+            AuthParameters: { USERNAME: email, PASSWORD: password }
+          });
+          const newIdToken = res?.AuthenticationResult?.IdToken;
+          const newRefreshToken = res?.AuthenticationResult?.RefreshToken;
+          if (!newIdToken) throw new Error('Falha ao renovar a sessão.');
+          persistSessionTokens(newIdToken, newRefreshToken);
+          toast('Sessão renovada! Continuando...', 'success');
+          modalOnClose = null;
+          closeModal();
+          finish(true);
+        } catch (err) {
+          if (errEl) {
+            errEl.textContent = friendlyAuthError(err, 'Senha incorreta. Tente novamente.');
+            errEl.classList.remove('hidden');
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Continuar sessão';
+          }
+        }
+      });
     });
-    const data = await r.json().catch(() => ({}));
-    return { ok: r.ok, status: r.status, data };
+
+    return reauthPromise;
+  }
+
+  async function apiFetch(path, { method = 'GET', body, silentAuth = false } = {}) {
+    const base = awsCfg?.apiBase || '';
+
+    if (refreshToken && isTokenExpiringSoon(idToken)) {
+      await refreshIdToken();
+    }
+
+    const doFetch = async () => {
+      const r = await fetch(`${base}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined
+      });
+      const data = await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data };
+    };
+
+    let result = await doFetch();
+    if (result.status === 401) {
+      const refreshed = await refreshIdToken({ force: true });
+      if (refreshed) {
+        result = await doFetch();
+      } else if (!silentAuth && profile) {
+        const reauthed = await promptInlineReauth();
+        if (reauthed) {
+          result = await doFetch();
+        }
+      }
+    }
+
+    return result;
   }
 
   // ---------- Auth UI ----------
@@ -396,7 +597,7 @@
       return;
     }
 
-    if (idToken) {
+    if (idToken || refreshToken) {
       await loadProfileAndBoot();
     } else {
       showAuthScreen();
@@ -436,9 +637,9 @@
           AuthParameters: { USERNAME: email, PASSWORD: password }
         });
         const token = res?.AuthenticationResult?.IdToken;
+        const rToken = res?.AuthenticationResult?.RefreshToken;
         if (!token) throw new Error('Falha ao obter token de acesso.');
-        idToken = token;
-        localStorage.setItem('sp_aws_id_token', idToken);
+        persistSessionTokens(token, rToken);
         await loadProfileAndBoot();
       }
     } catch (err) {
@@ -571,7 +772,11 @@
 
   function logout() {
     localStorage.removeItem('sp_aws_id_token');
+    localStorage.removeItem('sp_aws_refresh_token');
     idToken = '';
+    refreshToken = '';
+    refreshInFlight = null;
+    reauthPromise = null;
     profile = null;
     isDemoMode = false;
     $('demoBanner')?.classList.add('hidden');
@@ -603,7 +808,7 @@
   async function loadProfileAndBoot() {
     isDemoMode = false;
     $('demoBanner')?.classList.add('hidden');
-    const res = await apiFetch('/api/my/profile');
+    const res = await apiFetch('/api/my/profile', { silentAuth: true });
     if (res.status === 401) {
       logout();
       return;
@@ -2328,18 +2533,26 @@
     if (isDemoMode || !awsCfg) {
       return URL.createObjectURL(file);
     }
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const nameParts = String(file.name || '').split('.');
+    const typeExt = String(file.type || '').split('/')[1]?.split('+')[0] || '';
+    const ext = ((nameParts.length > 1 ? nameParts.pop() : '') || typeExt || 'jpg')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '') || 'jpg';
+    const contentType = file.type || (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg');
     const res = await apiFetch('/api/my/upload-url', {
       method: 'POST',
-      body: { ext, contentType: file.type || 'image/jpeg' }
+      body: { ext, contentType }
     });
     if (!res.ok || !res.data?.uploadUrl) {
-      toast('Erro ao gerar URL S3: ' + (res.data?.error || ''), 'error');
+      const msg = res.status === 401
+        ? 'Sua sessão expirou. Faça login novamente para enviar imagens.'
+        : 'Erro ao gerar URL S3: ' + (res.data?.error || 'tente novamente.');
+      toast(msg, 'error');
       return null;
     }
     const put = await fetch(res.data.uploadUrl, {
       method: 'PUT',
-      headers: { 'Content-Type': file.type || 'image/jpeg' },
+      headers: { 'Content-Type': contentType },
       body: file
     });
     if (!put.ok) {
@@ -2353,14 +2566,18 @@
     const file = input.files?.[0];
     if (!file) return;
     toast('Enviando imagem...');
-    const url = await uploadImageFile(file);
-    if (url) {
-      syncPostsFromDOM();
-      editorPosts[idx].mediaUrl = url;
-      renderPostsEditor();
-      setDirty(true);
-      updateLivePreview();
-      toast('Imagem enviada!', 'success');
+    try {
+      const url = await uploadImageFile(file);
+      if (url) {
+        syncPostsFromDOM();
+        editorPosts[idx].mediaUrl = url;
+        renderPostsEditor();
+        setDirty(true);
+        updateLivePreview();
+        toast('Imagem enviada!', 'success');
+      }
+    } finally {
+      input.value = '';
     }
   };
 
@@ -2368,14 +2585,18 @@
     const file = input.files?.[0];
     if (!file) return;
     toast('Enviando mídia...');
-    const url = await uploadImageFile(file);
-    if (url) {
-      syncMediaFromDOM();
-      editorMedia[idx].mediaUrl = url;
-      renderMediaEditor();
-      setDirty(true);
-      updateLivePreview();
-      toast('Mídia enviada!', 'success');
+    try {
+      const url = await uploadImageFile(file);
+      if (url) {
+        syncMediaFromDOM();
+        editorMedia[idx].mediaUrl = url;
+        renderMediaEditor();
+        setDirty(true);
+        updateLivePreview();
+        toast('Mídia enviada!', 'success');
+      }
+    } finally {
+      input.value = '';
     }
   };
 
@@ -2582,24 +2803,38 @@
     $('edBannerUrl').addEventListener('input', (e) => { if (e.target.value) $('prevBanner').src = e.target.value; });
 
     $('fileAvatar').addEventListener('change', async (e) => {
-      const url = await uploadImageFile(e.target.files?.[0]);
-      if (url) {
-        $('edAvatarUrl').value = url;
-        $('prevAvatar').src = url;
-        setDirty(true);
-        updateLivePreview();
-        toast('Foto de perfil atualizada!', 'success');
+      const file = e.target.files?.[0];
+      if (!file) return;
+      toast('Enviando foto de perfil...');
+      try {
+        const url = await uploadImageFile(file);
+        if (url) {
+          $('edAvatarUrl').value = url;
+          $('prevAvatar').src = url;
+          setDirty(true);
+          updateLivePreview();
+          toast('Foto de perfil atualizada!', 'success');
+        }
+      } finally {
+        e.target.value = '';
       }
     });
 
     $('fileBanner').addEventListener('change', async (e) => {
-      const url = await uploadImageFile(e.target.files?.[0]);
-      if (url) {
-        $('edBannerUrl').value = url;
-        $('prevBanner').src = url;
-        setDirty(true);
-        updateLivePreview();
-        toast('Banner atualizado!', 'success');
+      const file = e.target.files?.[0];
+      if (!file) return;
+      toast('Enviando banner...');
+      try {
+        const url = await uploadImageFile(file);
+        if (url) {
+          $('edBannerUrl').value = url;
+          $('prevBanner').src = url;
+          setDirty(true);
+          updateLivePreview();
+          toast('Banner atualizado!', 'success');
+        }
+      } finally {
+        e.target.value = '';
       }
     });
 
@@ -3454,7 +3689,7 @@
       renderGatewaysView();
       return;
     }
-    const res = await apiFetch('/api/my/metrics');
+    const res = await apiFetch('/api/my/metrics', { silentAuth: true });
     if (res.ok) {
       myEvents = res.data?.events || [];
       renderMetrics();
