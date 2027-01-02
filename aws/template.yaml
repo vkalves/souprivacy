@@ -19,6 +19,18 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  WiinpayApiKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+  WiinpayKeyKatiasoares:
+    Type: String
+    Default: ''
+    NoEcho: true
+  WebhookSecret:
+    Type: String
+    Default: ''
+    NoEcho: true
 
 Globals:
   Function:
@@ -216,6 +228,9 @@ Resources:
           OMEGAPAY_LUARA_CLIENT_ID: !Ref OmegaPayLuaraClientId
           OMEGAPAY_LUARA_CLIENT_SECRET: !Ref OmegaPayLuaraClientSecret
           OMEGAPAY_LUARA_ENABLED: !Ref OmegaPayLuaraEnabled
+          WIINPAY_API_KEY: !Ref WiinpayApiKey
+          WIINPAY_KEY_KATIASOARES: !Ref WiinpayKeyKatiasoares
+          WEBHOOK_SECRET: !Ref WebhookSecret
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ProfilesTable

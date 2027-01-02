@@ -26,7 +26,23 @@ const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || 'valdickalves19@gmai
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
 const SYNCPAY_BASE = 'https://api.syncpayments.com.br/api/partner/v1';
 const XYRONPAY_BASE = 'https://api.xyronbot.com.br/v1';
+const GATEWAY_TIMEOUT_MS = 7000;
+const VERIFY_TIMEOUT_MS = 6000;
+const PAID_STATUSES = new Set([
+  'paid', 'approved', 'completed', 'pago', 'aprovado',
+  'payment.paid', 'pix.paid', 'paid_out', 'charge.paid'
+]);
 const syncTokenCache = new Map();
+const activeCheckCooldown = new Map();
+const paidInFlight = new Set();
+
+function setBoundedMap(map, key, val, max = 5000) {
+  if (map.size >= max && !map.has(key)) {
+    const firstKey = map.keys().next().value;
+    if (firstKey !== undefined) map.delete(firstKey);
+  }
+  map.set(key, val);
+}
 
 async function syncpayToken(clientId, clientSecret) {
   const k = `${clientId}`;
@@ -35,7 +51,8 @@ async function syncpayToken(clientId, clientSecret) {
   const r = await fetch(`${SYNCPAY_BASE}/auth-token`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ client_id: clientId, client_secret: clientSecret })
+    body: JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
+    signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.access_token) throw new Error(d.error_description || d.message || 'Credenciais SyncPay inválidas.');
@@ -52,6 +69,85 @@ const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }));
 const s3 = new S3Client({ region: REGION });
 const memPayments = new Map();
 let cachedJwks = null;
+
+function computeWebhookSig(secret, seed) {
+  return crypto.createHmac('sha256', String(secret || '')).update(`wp:${seed}`).digest('hex').slice(0, 24);
+}
+
+function timingSafeHexEqual(a, b) {
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (!sa || sa.length !== sb.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(sa, 'utf8'), Buffer.from(sb, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+async function verifySyncPayTransaction(userId, paymentId) {
+  if (!userId || userId === 'static' || !paymentId) return false;
+  try {
+    const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId, provider: 'syncpay' } }));
+    if (!g.Item?.api_key || !g.Item?.api_secret) return false;
+    const token = await syncpayToken(g.Item.api_key, g.Item.api_secret);
+    const tr = await fetch(`${SYNCPAY_BASE}/transaction/${encodeURIComponent(paymentId)}`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS)
+    });
+    const td = await tr.json().catch(() => ({}));
+    const st = String(td?.data?.status || td?.status || '').trim().toLowerCase();
+    return tr.ok && ['completed', 'paid', 'approved', 'paid_out'].includes(st);
+  } catch {
+    return false;
+  }
+}
+
+async function verifyXyronPayCharge(userId, paymentId) {
+  if (!userId || userId === 'static' || !paymentId) return false;
+  try {
+    const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId, provider: 'xyronpay' } }));
+    if (!g.Item?.api_key) return false;
+    const tr = await fetch(`${XYRONPAY_BASE}/charges/${encodeURIComponent(paymentId)}`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${g.Item.api_key}` },
+      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS)
+    });
+    const td = await tr.json().catch(() => ({}));
+    const st = String(td?.data?.status || td?.status || '').trim().toLowerCase();
+    return tr.ok && ['paid', 'completed', 'approved'].includes(st);
+  } catch {
+    return false;
+  }
+}
+
+async function recordPixPaid({ paymentId, gen, alreadyPaid = false, fallbackProvider = 'wiinpay' }) {
+  const existing = memPayments.get(paymentId) || {};
+  setBoundedMap(memPayments, paymentId, { ...existing, status: 'paid' });
+  if (alreadyPaid || paidInFlight.has(paymentId)) return;
+
+  paidInFlight.add(paymentId);
+  try {
+    const now = new Date().toISOString();
+    await ddb.send(new PutCommand({
+      TableName: ANALYTICS_TABLE,
+      Item: {
+        userId: gen?.userId || 'static',
+        createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
+        siteId: gen?.siteId || existing.siteId || 'static',
+        event_type: 'pix_paid',
+        plan_key: gen?.plan_key || existing.plano || null,
+        amount: gen?.amount ?? existing.amount ?? 0,
+        txId: paymentId,
+        gateway_provider: gen?.gateway_provider || existing.gateway_provider || fallbackProvider,
+        ...(gen?.delivery_method ? { delivery_method: gen.delivery_method } : {}),
+        ...(gen?.customer_contact ? { customer_contact: gen.customer_contact } : {}),
+        created_at: now
+      }
+    }));
+  } finally {
+    paidInFlight.delete(paymentId);
+  }
+}
 
 function json(statusCode, data) {
   return {
@@ -204,10 +300,14 @@ export async function handler(event) {
       return json(200, { ok: true });
     }
 
-    // 4. Criar PIX (Multi-gateway com ordem de cobrança e fallback — atualmente WiinPay)
+    // 4. Criar PIX (Multi-gateway com ordem de cobrança e fallback automático)
     if (path === '/api/pix' && method === 'POST') {
       const planoKey = String(body.plano || '').trim();
       const slug = String(body.slug || '').trim().toLowerCase();
+      const deliveryMethod = ['whatsapp', 'email', 'site'].includes(String(body.delivery_method || '').toLowerCase())
+        ? String(body.delivery_method).toLowerCase()
+        : '';
+      const customerContact = String(body.contact || '').trim().slice(0, 140);
       const envKeyName = slug ? `WIINPAY_KEY_${slug.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` : '';
       const folderApiKey = (envKeyName && process.env[envKeyName]) ||
         (Object.prototype.hasOwnProperty.call(FOLDER_WIINPAY_KEYS, slug) ? FOLDER_WIINPAY_KEYS[slug] : '');
@@ -238,8 +338,12 @@ export async function handler(event) {
           siteId = site.siteId;
           userId = site.userId;
           if (planoKey === 'extra12') {
-            const customExtra = Number(site.config?.postPayment?.extraAmount);
-            amount = Number.isFinite(customExtra) && customExtra >= 3 ? customExtra : 12.00;
+            if (site.config?.postPaymentMode === 'custom') {
+              const customExtra = Number(site.config?.postPayment?.extraAmount);
+              amount = Number.isFinite(customExtra) && customExtra >= 3 ? customExtra : 12.00;
+            } else {
+              amount = 12.00;
+            }
           } else if (planoKey && site.config?.plans?.[planoKey]?.price) {
             amount = Number(site.config.plans[planoKey].price);
           }
@@ -283,9 +387,10 @@ export async function handler(event) {
       }
 
       const host = headers.host || headers.Host || '';
-      const webhookUrl = host ? `https://${host}/api/webhook` : undefined;
+      const baseWebhookUrl = host ? `https://${host}/api/webhook` : undefined;
 
       let chosenProvider = null;
+      let chosenWebhookSig = '';
       let wpData = null;
       let lastErrStatus = 502;
       let lastErrMsg = 'Erro ao gerar PIX no gateway.';
@@ -303,13 +408,14 @@ export async function handler(event) {
               body: JSON.stringify({
                 amount: Number(amount.toFixed(2)),
                 description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
-                ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
+                ...(baseWebhookUrl ? { webhook_url: baseWebhookUrl } : {}),
                 client: {
                   name: String(body.name || 'Assinante Privacy').slice(0, 100),
                   email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
                   ...(cpfDigits.length === 11 ? { document: cpfDigits } : {})
                 }
-              })
+              }),
+              signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
             });
             const sp = await spRes.json().catch(() => ({}));
             if (spRes.ok && sp?.pix_code && sp?.identifier) {
@@ -360,7 +466,8 @@ export async function handler(event) {
                   plano: String(planoKey || '').slice(0, 500),
                   slug: String(slug || '').slice(0, 500)
                 }
-              })
+              }),
+              signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
             });
             const xp = await xpRes.json().catch(() => ({}));
             if (xpRes.ok && xp?.id && xp?.pix?.copy_paste) {
@@ -378,28 +485,38 @@ export async function handler(event) {
         }
         if (provider !== 'wiinpay') continue;
 
-        const wpRes = await fetch(WIINPAY_API_URL, {
-          method: 'POST',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            api_key: gw.api_key,
-            value: Number(amount.toFixed(2)),
-            name: String(body.name || 'Assinante Privacy').slice(0, 100),
-            email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
-            description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
-            ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
-            metadata: { external_id: body.external_id || `sub_${Date.now()}`, plano: planoKey, slug, provider }
-          })
-        });
+        try {
+          const extId = String(body.external_id || `sub_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`);
+          const wpSig = computeWebhookSig(process.env.WEBHOOK_SECRET || gw.api_key, extId);
+          const wpWebhookUrl = baseWebhookUrl ? `${baseWebhookUrl}/${wpSig}` : undefined;
+          const wpRes = await fetch(WIINPAY_API_URL, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              api_key: gw.api_key,
+              value: Number(amount.toFixed(2)),
+              name: String(body.name || 'Assinante Privacy').slice(0, 100),
+              email: String(body.email || 'assinante@souprivacy.com').slice(0, 120),
+              description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
+              ...(wpWebhookUrl ? { webhook_url: wpWebhookUrl } : {}),
+              metadata: { external_id: extId, plano: planoKey, slug, provider }
+            }),
+            signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+          });
 
-        const parsed = await wpRes.json().catch(() => ({}));
-        if (wpRes.ok && parsed?.data?.qr_code) {
-          chosenProvider = provider;
-          wpData = parsed;
-          break;
+          const parsed = await wpRes.json().catch(() => ({}));
+          if (wpRes.ok && parsed?.data?.qr_code) {
+            chosenProvider = provider;
+            chosenWebhookSig = wpSig;
+            wpData = parsed;
+            break;
+          }
+          lastErrStatus = wpRes.status || 502;
+          lastErrMsg = parsed?.error?.message || parsed?.message || 'Erro ao gerar PIX na WiinPay.';
+        } catch (e) {
+          lastErrStatus = 502;
+          lastErrMsg = e.message || 'Erro ao gerar PIX na WiinPay.';
         }
-        lastErrStatus = wpRes.status || 502;
-        lastErrMsg = parsed?.error?.message || parsed?.message || 'Erro ao gerar PIX na WiinPay.';
       }
 
       if (!wpData || !chosenProvider) {
@@ -408,26 +525,39 @@ export async function handler(event) {
 
       const paymentId = String(wpData.data.paymentId || body.external_id || `wp_${Date.now()}`);
       const approveAtMs = chosenProvider === 'sandbox' ? Number(wpData.data.approve_at_ms || (Date.now() + 3000)) : null;
-      memPayments.set(paymentId, { status: 'pending', amount, siteId, userId, plano: planoKey, gateway_provider: chosenProvider, ...(approveAtMs ? { approve_at_ms: approveAtMs } : {}) });
+      const persistUserId = userId || 'static';
+      const persistSiteId = siteId || slug || 'static';
 
-      if (siteId && userId) {
-        const now = new Date().toISOString();
-        await ddb.send(new PutCommand({
-          TableName: ANALYTICS_TABLE,
-          Item: {
-            userId,
-            createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
-            siteId,
-            event_type: 'pix_generated',
-            plan_key: planoKey || null,
-            amount,
-            txId: paymentId,
-            gateway_provider: chosenProvider,
-            ...(approveAtMs ? { approve_at_ms: approveAtMs } : {}),
-            created_at: now
-          }
-        }));
-      }
+      setBoundedMap(memPayments, paymentId, {
+        status: 'pending',
+        amount,
+        siteId: persistSiteId,
+        userId: persistUserId,
+        plano: planoKey,
+        gateway_provider: chosenProvider,
+        ...(chosenWebhookSig ? { webhook_sig: chosenWebhookSig } : {}),
+        ...(approveAtMs ? { approve_at_ms: approveAtMs } : {})
+      });
+
+      const now = new Date().toISOString();
+      await ddb.send(new PutCommand({
+        TableName: ANALYTICS_TABLE,
+        Item: {
+          userId: persistUserId,
+          createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
+          siteId: persistSiteId,
+          event_type: 'pix_generated',
+          plan_key: planoKey || null,
+          amount,
+          txId: paymentId,
+          gateway_provider: chosenProvider,
+          ...(chosenWebhookSig ? { webhook_sig: chosenWebhookSig } : {}),
+          ...(deliveryMethod ? { delivery_method: deliveryMethod } : {}),
+          ...(customerContact ? { customer_contact: customerContact } : {}),
+          ...(approveAtMs ? { approve_at_ms: approveAtMs } : {}),
+          created_at: now
+        }
+      }));
 
       return json(200, {
         transaction_id: paymentId,
@@ -439,13 +569,36 @@ export async function handler(event) {
       });
     }
 
-    // 5. Webhook WiinPay
-    if (path === '/api/webhook' && method === 'POST') {
-      const paymentId = String(body.data?.object?.id || body.paymentId || body.payment_id || body.data?.paymentId || body.data?.id || body.id || '').trim();
-      const rawStatus = String(body.data?.object?.status || body.status || body.data?.status || body.type || body.event || '').toLowerCase();
-      const isPaid = ['paid', 'approved', 'completed', 'pago', 'aprovado', 'payment.paid', 'pix.paid', 'paid_out', 'charge.paid'].includes(rawStatus) || body.paid === true;
+    // 5. Webhook PIX (WiinPay / SyncPay / XyronPay)
+    if ((path === '/api/webhook' || path.startsWith('/api/webhook/')) && method === 'POST') {
+      const pathParts = path.startsWith('/api/webhook/')
+        ? path.slice('/api/webhook/'.length).split('/').filter(Boolean).map((s) => {
+            try { return decodeURIComponent(s); } catch { return s; }
+          })
+        : [];
+      const pathSig = String(pathParts[0] || query.wp_sig || '').trim();
+      const pathExt = String(pathParts[1] || query.ext || '').trim();
+      const paymentId = String(
+        body.data?.object?.id ||
+        body.data?.identifier ||
+        body.identifier ||
+        body.paymentId ||
+        body.payment_id ||
+        body.data?.paymentId ||
+        body.data?.id ||
+        body.id ||
+        ''
+      ).trim();
+      const statusCandidates = [
+        body.data?.object?.status,
+        body.data?.status,
+        body.status,
+        body.type,
+        body.event
+      ].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean);
+      const isPaid = body.paid === true || statusCandidates.some((s) => PAID_STATUSES.has(s));
 
-      if (paymentId) {
+      if (paymentId && isPaid) {
         const q = await ddb.send(new QueryCommand({
           TableName: ANALYTICS_TABLE,
           IndexName: 'TxIndex',
@@ -456,67 +609,47 @@ export async function handler(event) {
         const alreadyPaid = events.some((e) => e.event_type === 'pix_paid');
         const gen = events.find((e) => e.event_type === 'pix_generated');
 
-        // SyncPay: nunca confia no corpo do webhook — confirma o status direto na API.
-        let confirmed = isPaid;
-        if (gen?.gateway_provider === 'syncpay') {
-          confirmed = false;
-          if (!alreadyPaid && isPaid) {
-            try {
-              const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId: gen.userId, provider: 'syncpay' } }));
-              if (g.Item?.api_key && g.Item?.api_secret) {
-                const token = await syncpayToken(g.Item.api_key, g.Item.api_secret);
-                const tr = await fetch(`${SYNCPAY_BASE}/transaction/${encodeURIComponent(paymentId)}`, {
-                  headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
-                });
-                const td = await tr.json().catch(() => ({}));
-                const st = String(td?.data?.status || td?.status || '').toLowerCase();
-                confirmed = tr.ok && ['completed', 'paid', 'approved'].includes(st);
-              }
-            } catch (_) { confirmed = false; }
-          }
+        let confirmed = false;
+        if (alreadyPaid) {
+          confirmed = true;
+        } else if (gen?.gateway_provider === 'syncpay') {
+          confirmed = await verifySyncPayTransaction(gen.userId, paymentId);
         } else if (gen?.gateway_provider === 'xyronpay') {
+          confirmed = await verifyXyronPayCharge(gen.userId, paymentId);
+        } else if (gen?.gateway_provider === 'sandbox') {
           confirmed = false;
-          if (!alreadyPaid && isPaid) {
-            try {
-              const g = await ddb.send(new GetCommand({ TableName: GATEWAYS_TABLE, Key: { userId: gen.userId, provider: 'xyronpay' } }));
-              if (g.Item?.api_key) {
-                const tr = await fetch(`${XYRONPAY_BASE}/charges/${encodeURIComponent(paymentId)}`, {
-                  headers: { Accept: 'application/json', Authorization: `Bearer ${g.Item.api_key}` }
-                });
-                const td = await tr.json().catch(() => ({}));
-                const st = String(td?.status || '').toLowerCase();
-                confirmed = tr.ok && st === 'paid';
-              }
-            } catch (_) { confirmed = false; }
+        } else if (gen) {
+          // WiinPay: exige assinatura por transação quando emitida na criação do PIX
+          if (gen.webhook_sig) {
+            confirmed = timingSafeHexEqual(pathSig, gen.webhook_sig);
+          } else {
+            confirmed = true;
+          }
+        } else if (pathSig) {
+          // Fallback para cobranças WiinPay de pasta estática criadas na borda (ex: /katiasoares)
+          const extSeed = pathExt || String(body.metadata?.external_id || body.data?.metadata?.external_id || '').trim();
+          const candidateSecrets = [
+            process.env.WEBHOOK_SECRET,
+            process.env.WIINPAY_KEY_KATIASOARES,
+            FOLDER_WIINPAY_KEYS.katiasoares,
+            process.env.WIINPAY_API_KEY,
+            DEFAULT_WIINPAY_KEY
+          ].filter(Boolean);
+          if (extSeed) {
+            confirmed = candidateSecrets.some((sec) => timingSafeHexEqual(pathSig, computeWebhookSig(sec, extSeed)));
+          } else {
+            confirmed = candidateSecrets.some((sec) => timingSafeHexEqual(pathSig, computeWebhookSig(sec, 'edge')));
           }
         }
 
         if (confirmed) {
-          const existing = memPayments.get(paymentId) || {};
-          memPayments.set(paymentId, { ...existing, status: 'paid' });
-        }
-        if (confirmed && gen && !alreadyPaid) {
-          const now = new Date().toISOString();
-          await ddb.send(new PutCommand({
-            TableName: ANALYTICS_TABLE,
-            Item: {
-              userId: gen.userId,
-              createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
-              siteId: gen.siteId,
-              event_type: 'pix_paid',
-              plan_key: gen.plan_key || null,
-              amount: gen.amount || 0,
-              txId: paymentId,
-              gateway_provider: gen.gateway_provider || 'wiinpay',
-              created_at: now
-            }
-          }));
+          await recordPixPaid({ paymentId, gen, alreadyPaid, fallbackProvider: 'wiinpay' });
         }
       }
       return json(200, { received: true });
     }
 
-    // 6. Check PIX status
+    // 6. Check PIX status (com consulta ativa de fallback para SyncPay / XyronPay)
     if (path === '/api/check-pix' && method === 'GET') {
       const id = String(query.id || '').trim();
       if (!id) return json(400, { error: 'Missing id' });
@@ -532,28 +665,30 @@ export async function handler(event) {
       const events = q.Items || [];
       let isPaid = events.some((e) => e.event_type === 'pix_paid');
 
-      if (!isPaid && id.startsWith('test_')) {
-        const gen = events.find((e) => e.event_type === 'pix_generated' && e.gateway_provider === 'sandbox');
+      if (isPaid) {
+        setBoundedMap(memPayments, id, { ...(mem || {}), status: 'paid' });
+        return json(200, { transaction_id: id, status: 'paid' });
+      }
+
+      const gen = events.find((e) => e.event_type === 'pix_generated');
+
+      if (id.startsWith('test_') || gen?.gateway_provider === 'sandbox') {
         const dueAt = Number(gen?.approve_at_ms || mem?.approve_at_ms || 0);
         if (dueAt > 0 && Date.now() >= dueAt) {
           isPaid = true;
-          memPayments.set(id, { ...(mem || {}), status: 'paid' });
-          if (gen) {
-            const now = new Date().toISOString();
-            await ddb.send(new PutCommand({
-              TableName: ANALYTICS_TABLE,
-              Item: {
-                userId: gen.userId,
-                createdAtId: `${now}#${crypto.randomUUID().slice(0, 8)}`,
-                siteId: gen.siteId,
-                event_type: 'pix_paid',
-                plan_key: gen.plan_key || null,
-                amount: gen.amount || 0,
-                txId: id,
-                gateway_provider: 'sandbox',
-                created_at: now
-              }
-            }));
+          await recordPixPaid({ paymentId: id, gen, alreadyPaid: false, fallbackProvider: 'sandbox' });
+        }
+      } else if (gen && (gen.gateway_provider === 'syncpay' || gen.gateway_provider === 'xyronpay')) {
+        const force = String(query.force || '') === '1';
+        const lastCheck = activeCheckCooldown.get(id) || 0;
+        if (force || Date.now() - lastCheck >= 4000) {
+          setBoundedMap(activeCheckCooldown, id, Date.now());
+          const verified = gen.gateway_provider === 'syncpay'
+            ? await verifySyncPayTransaction(gen.userId, id)
+            : await verifyXyronPayCharge(gen.userId, id);
+          if (verified) {
+            isPaid = true;
+            await recordPixPaid({ paymentId: id, gen, alreadyPaid: false, fallbackProvider: gen.gateway_provider });
           }
         }
       }
@@ -723,21 +858,28 @@ export async function handler(event) {
         Key: { userId: profile.userId, provider }
       }));
       const prev = existing.Item || {};
+      const isActive = body.is_active !== undefined ? Boolean(body.is_active) : (prev.is_active !== false);
       const rawKey = body.api_key !== undefined ? String(body.api_key || '').trim() : String(prev.api_key || '').trim();
       const apiKey = provider === 'sandbox' ? String(Math.max(1, Math.min(120, Number(rawKey) || 3))) : rawKey;
       if (!apiKey) return json(400, { error: provider === 'syncpay' ? 'Client ID obrigatório.' : 'API Key obrigatória.' });
       const apiSecret = provider === 'syncpay'
         ? (body.api_secret ? String(body.api_secret).trim() : String(prev.api_secret || '').trim())
         : '';
+
+      const keyChanged = body.api_key !== undefined && apiKey !== String(prev.api_key || '').trim();
+      const secretChanged = provider === 'syncpay' && Boolean(body.api_secret) && apiSecret !== String(prev.api_secret || '').trim();
+      const isNewCred = !prev.api_key;
+
       if (provider === 'syncpay') {
         if (!apiSecret) return json(400, { error: 'Client Secret obrigatório.' });
-        if (body.api_key !== undefined || body.api_secret) {
+        if (isActive && (keyChanged || secretChanged || isNewCred)) {
           try { await syncpayToken(apiKey, apiSecret); } catch (e) { return json(400, { error: e.message }); }
         }
-      } else if (provider === 'xyronpay' && body.api_key !== undefined) {
+      } else if (provider === 'xyronpay' && isActive && (keyChanged || isNewCred)) {
         try {
           const accRes = await fetch(`${XYRONPAY_BASE}/account`, {
-            headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
+            headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+            signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
           });
           if (!accRes.ok) {
             const errBody = await accRes.json().catch(() => ({}));
@@ -748,7 +890,6 @@ export async function handler(event) {
         }
       }
 
-      const isActive = body.is_active !== undefined ? Boolean(body.is_active) : (prev.is_active !== false);
       const priority = Number.isFinite(Number(body.priority)) ? Number(body.priority) : (Number(prev.priority) || 1);
       const scopeMode = body.scope_mode === 'selected' ? 'selected' : (body.scope_mode === 'all' ? 'all' : (prev.scope_mode || 'all'));
       const siteIds = Array.isArray(body.site_ids)
@@ -823,6 +964,7 @@ export async function handler(event) {
           if (!m) return;
           if (ev.event_type === 'pageview') m.pageviews += 1;
           else if (ev.event_type === 'click') m.clicks += 1;
+          else if (ev.gateway_provider === 'sandbox') return;
           else if (ev.event_type === 'pix_generated') m.pix_generated += 1;
           else if (ev.event_type === 'pix_paid') {
             m.pix_paid += 1;

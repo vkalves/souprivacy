@@ -264,7 +264,19 @@
         buttonText: 'Continuar',
         redirectUrl: 'https://www.souprivacy.com',
         enableExtraStep: true,
-        extraAmount: 12.00
+        extraAmount: 12.00,
+        upsellBadge: 'OFERTA ÚNICA · SÓ AGORA',
+        upsellTitle: 'Desbloqueie o Pacote VIP Completo',
+        upsellDesc: 'Aproveite agora com desconto exclusivo antes de sair desta página e receba tudo liberado junto com sua assinatura.',
+        upsellBenefits: [
+          'Envio imediato junto com sua assinatura',
+          'Vídeos extras exclusivos e bastidores sem censura',
+          'Acesso prioritário vitalício ao pacote bônus'
+        ],
+        upsellOldPrice: 39.90,
+        upsellButtonText: 'LIBERAR OFERTA AGORA',
+        upsellTimerMinutes: 5,
+        allowSkip: false
       }
     };
   }
@@ -1229,7 +1241,7 @@
     const byKey = Object.fromEntries(buckets.map((b) => [b.key, b]));
 
     myEvents.forEach((ev) => {
-      if (ev.event_type !== 'pix_paid') return;
+      if (ev.event_type !== 'pix_paid' || ev.gateway_provider === 'sandbox') return;
       if (dashSiteFilterVal !== 'all' && (ev.siteId || ev.site_id) !== dashSiteFilterVal) return;
       const d = new Date(ev.created_at);
       if (!Number.isFinite(d.getTime())) return;
@@ -1367,6 +1379,7 @@
     periodEvents.forEach((e) => {
       if (e.event_type === 'pageview') views++;
       else if (e.event_type === 'click') clicks++;
+      else if (e.gateway_provider === 'sandbox') return;
       else if (e.event_type === 'pix_generated') pixGen++;
       else if (e.event_type === 'pix_paid') {
         pixPaid++;
@@ -1489,6 +1502,7 @@
       }
       const byDay = Object.fromEntries(days.map((d) => [d.key, d]));
       events.forEach((e) => {
+        if (e.gateway_provider === 'sandbox') return;
         const k = String(e.created_at || '').slice(0, 10);
         if (!byDay[k]) return;
         if (e.event_type === 'pix_generated') byDay[k].gen += 1;
@@ -1520,6 +1534,7 @@
       events.forEach((e) => {
         if (e.event_type === 'pageview') views++;
         else if (e.event_type === 'click') clicks++;
+        else if (e.gateway_provider === 'sandbox') return;
         else if (e.event_type === 'pix_generated') gen++;
         else if (e.event_type === 'pix_paid') paid++;
       });
@@ -1575,6 +1590,7 @@
       if (!map[sid]) map[sid] = { views: 0, clicks: 0, gen: 0, paid: 0, rev: 0 };
       if (e.event_type === 'pageview') map[sid].views++;
       else if (e.event_type === 'click') map[sid].clicks++;
+      else if (e.gateway_provider === 'sandbox') return;
       else if (e.event_type === 'pix_generated') map[sid].gen++;
       else if (e.event_type === 'pix_paid') {
         map[sid].paid++;
@@ -2139,6 +2155,21 @@
     $('edPpRedirect').value = c.postPayment.redirectUrl || 'https://www.souprivacy.com';
     $('edPpExtraStep').checked = c.postPayment.enableExtraStep !== false;
     $('edPpExtraAmount').value = c.postPayment.extraAmount ?? 12.00;
+    if ($('edPpUpsellBadge')) $('edPpUpsellBadge').value = c.postPayment.upsellBadge || def.postPayment.upsellBadge;
+    if ($('edPpUpsellTimer')) $('edPpUpsellTimer').value = c.postPayment.upsellTimerMinutes ?? def.postPayment.upsellTimerMinutes;
+    if ($('edPpUpsellTitle')) $('edPpUpsellTitle').value = c.postPayment.upsellTitle || def.postPayment.upsellTitle;
+    if ($('edPpUpsellDesc')) $('edPpUpsellDesc').value = c.postPayment.upsellDesc || def.postPayment.upsellDesc;
+    if ($('edPpUpsellBenefits')) {
+      const bList = Array.isArray(c.postPayment.upsellBenefits)
+        ? c.postPayment.upsellBenefits
+        : (typeof c.postPayment.upsellBenefits === 'string' && c.postPayment.upsellBenefits.trim()
+            ? c.postPayment.upsellBenefits.split(/\r?\n/)
+            : def.postPayment.upsellBenefits);
+      $('edPpUpsellBenefits').value = bList.map((s) => String(s || '').trim()).filter(Boolean).join('\n');
+    }
+    if ($('edPpUpsellOldPrice')) $('edPpUpsellOldPrice').value = c.postPayment.upsellOldPrice ?? def.postPayment.upsellOldPrice;
+    if ($('edPpUpsellBtn')) $('edPpUpsellBtn').value = c.postPayment.upsellButtonText || def.postPayment.upsellButtonText;
+    if ($('edPpAllowSkip')) $('edPpAllowSkip').checked = c.postPayment.allowSkip === true;
     $('edPpExtraAmountWrap').classList.toggle('hidden', !$('edPpExtraStep').checked);
 
     const openBtn = $('btnOpenLiveSite');
@@ -2290,16 +2321,63 @@
           </div>`).join('')}</div>`
       : '<div style="padding:20px;text-align:center;font-size:11px;color:#737373">Nenhuma mídia personalizada adicionada ainda.</div>';
 
-    // Post-payment preview
+    // Post-payment & Upsell live preview
+    const defPP = defaultSiteConfig().postPayment;
     const isCustomPP = $('edCustomPostPay').checked;
-    $('pmPpTitle').textContent = isCustomPP ? ($('edPpTitle').value.trim() || 'Pagamento confirmado!') : 'Pagamento confirmado!';
-    $('pmPpSub').textContent = isCustomPP ? ($('edPpSub').value.trim() || 'Escolha onde deseja receber os conteúdos:') : 'Escolha onde deseja receber os conteúdos:';
-    $('pmPpBtn').textContent = isCustomPP ? ($('edPpBtn').value.trim() || 'Continuar') : 'Continuar';
+    $('pmPpTitle').textContent = isCustomPP ? ($('edPpTitle').value.trim() || defPP.title) : defPP.title;
+    $('pmPpSub').textContent = isCustomPP ? ($('edPpSub').value.trim() || defPP.subtitle) : defPP.subtitle;
+    $('pmPpBtn').textContent = isCustomPP ? ($('edPpBtn').value.trim() || defPP.buttonText) : defPP.buttonText;
     const extraOn = !isCustomPP || $('edPpExtraStep').checked;
-    const extraVal = isCustomPP ? Number($('edPpExtraAmount').value || 12) : 12;
+    const rawExtra = Number($('edPpExtraAmount').value);
+    const extraVal = isCustomPP && Number.isFinite(rawExtra) && rawExtra >= 3 ? rawExtra : 12.00;
+    const upsellCard = $('pmPpUpsellCard');
+    if (upsellCard) {
+      upsellCard.classList.toggle('hidden', !extraOn);
+      if (extraOn) {
+        const uBadge = isCustomPP ? ($('edPpUpsellBadge')?.value.trim() || defPP.upsellBadge) : defPP.upsellBadge;
+        const uTitle = isCustomPP ? ($('edPpUpsellTitle')?.value.trim() || defPP.upsellTitle) : defPP.upsellTitle;
+        const uDesc = isCustomPP ? ($('edPpUpsellDesc')?.value.trim() || defPP.upsellDesc) : defPP.upsellDesc;
+        const uBtn = isCustomPP ? ($('edPpUpsellBtn')?.value.trim() || defPP.upsellButtonText) : defPP.upsellButtonText;
+        const uTimer = isCustomPP ? Math.max(0, Math.min(60, Number($('edPpUpsellTimer')?.value ?? 5) || 0)) : 5;
+        const rawOld = isCustomPP && $('edPpUpsellOldPrice')?.value !== '' ? Number($('edPpUpsellOldPrice').value) : defPP.upsellOldPrice;
+        const uOld = Number.isFinite(rawOld) ? rawOld : defPP.upsellOldPrice;
+        const rawBenefits = isCustomPP ? ($('edPpUpsellBenefits')?.value || '') : '';
+        const uBenefits = isCustomPP && rawBenefits.trim()
+          ? rawBenefits.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+          : defPP.upsellBenefits;
+        const allowSkip = isCustomPP && Boolean($('edPpAllowSkip')?.checked);
+
+        if ($('pmPpUpsellBadge')) $('pmPpUpsellBadge').textContent = uBadge;
+        if ($('pmPpUpsellTimer')) {
+          $('pmPpUpsellTimer').classList.toggle('hidden', uTimer <= 0);
+          $('pmPpUpsellTimer').textContent = `⏱ ${String(Math.floor(uTimer)).padStart(2, '0')}:00`;
+        }
+        if ($('pmPpUpsellTitle')) $('pmPpUpsellTitle').textContent = uTitle;
+        if ($('pmPpUpsellDesc')) $('pmPpUpsellDesc').textContent = uDesc;
+        if ($('pmPpUpsellBenefits')) {
+          $('pmPpUpsellBenefits').innerHTML = uBenefits.slice(0, 5).map((item) =>
+            `<div style="display:flex;align-items:flex-start;gap:5px"><span style="color:#10b981;font-weight:800">✓</span><span>${escapeHtml(item)}</span></div>`
+          ).join('');
+        }
+        if ($('pmPpUpsellOldWrap')) {
+          if (uOld > extraVal) {
+            const offPct = Math.min(95, Math.max(5, Math.round((1 - extraVal / uOld) * 100)));
+            $('pmPpUpsellOldWrap').style.display = 'flex';
+            if ($('pmPpUpsellOldPrice')) $('pmPpUpsellOldPrice').textContent = brl(uOld);
+            if ($('pmPpUpsellOff')) $('pmPpUpsellOff').textContent = `-${offPct}% OFF`;
+          } else {
+            $('pmPpUpsellOldWrap').style.display = 'none';
+          }
+        }
+        if ($('pmPpUpsellPrice')) $('pmPpUpsellPrice').textContent = brl(extraVal);
+        if ($('pmPpUpsellBtn')) $('pmPpUpsellBtn').textContent = `${uBtn} · ${brl(extraVal)}`;
+        if ($('pmPpUpsellSkip')) $('pmPpUpsellSkip').classList.toggle('hidden', !allowSkip);
+      }
+    }
+    const redirPreview = isCustomPP ? ($('edPpRedirect').value.trim() || defPP.redirectUrl) : defPP.redirectUrl;
     $('pmPpExtraHint').textContent = extraOn
-      ? `Etapa adicional ativa: ${brl(extraVal)}`
-      : `Redireciona direto para: ${$('edPpRedirect').value.trim() || 'https://www.souprivacy.com'}`;
+      ? `Destino pós-upsell: ${redirPreview}`
+      : `Redireciona direto para: ${redirPreview}`;
 
     applyPhonePreviewMode();
   }
@@ -2603,8 +2681,19 @@
   function collectBuilderConfig() {
     syncPostsFromDOM();
     syncMediaFromDOM();
+    const defPP = defaultSiteConfig().postPayment;
     const slug = sanitizeSlug($('edSlug').value);
     const extraAmt = Number($('edPpExtraAmount').value || 12);
+    const rawOld = $('edPpUpsellOldPrice')?.value;
+    const oldPriceNum = rawOld !== undefined && rawOld !== '' ? Number(rawOld) : defPP.upsellOldPrice;
+    const rawTimer = $('edPpUpsellTimer')?.value;
+    const timerNum = rawTimer !== undefined && rawTimer !== '' ? Number(rawTimer) : defPP.upsellTimerMinutes;
+    const rawBenefits = $('edPpUpsellBenefits')?.value || '';
+    const benefitsArr = rawBenefits.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    let rawRedir = ($('edPpRedirect').value || '').trim();
+    if (rawRedir && !/^https?:\/\//i.test(rawRedir) && rawRedir[0] !== '/') {
+      rawRedir = 'https://' + rawRedir.replace(/^\/+/, '');
+    }
     return {
       slug,
       displayName: $('edName').value.trim() || 'Criadora VIP',
@@ -2645,12 +2734,20 @@
       mediaGrid: editorMedia,
       postPaymentMode: $('edCustomPostPay').checked ? 'custom' : 'default',
       postPayment: {
-        title: $('edPpTitle').value.trim() || 'Pagamento confirmado!',
-        subtitle: $('edPpSub').value.trim() || 'Escolha onde deseja receber os conteúdos:',
-        buttonText: $('edPpBtn').value.trim() || 'Continuar',
-        redirectUrl: $('edPpRedirect').value.trim() || 'https://www.souprivacy.com',
+        title: $('edPpTitle').value.trim() || defPP.title,
+        subtitle: $('edPpSub').value.trim() || defPP.subtitle,
+        buttonText: $('edPpBtn').value.trim() || defPP.buttonText,
+        redirectUrl: rawRedir || defPP.redirectUrl,
         enableExtraStep: $('edPpExtraStep').checked,
-        extraAmount: Number.isFinite(extraAmt) && extraAmt >= 3 ? extraAmt : 12.00
+        extraAmount: Number.isFinite(extraAmt) && extraAmt >= 3 ? extraAmt : 12.00,
+        upsellBadge: $('edPpUpsellBadge')?.value.trim() || defPP.upsellBadge,
+        upsellTitle: $('edPpUpsellTitle')?.value.trim() || defPP.upsellTitle,
+        upsellDesc: $('edPpUpsellDesc')?.value.trim() || defPP.upsellDesc,
+        upsellBenefits: benefitsArr.length ? benefitsArr : defPP.upsellBenefits,
+        upsellOldPrice: Number.isFinite(oldPriceNum) && oldPriceNum >= 0 ? oldPriceNum : defPP.upsellOldPrice,
+        upsellButtonText: $('edPpUpsellBtn')?.value.trim() || defPP.upsellButtonText,
+        upsellTimerMinutes: Number.isFinite(timerNum) ? Math.max(0, Math.min(60, Math.round(timerNum))) : defPP.upsellTimerMinutes,
+        allowSkip: Boolean($('edPpAllowSkip')?.checked)
       }
     };
   }
@@ -3505,7 +3602,6 @@
         method: 'POST',
         body: {
           provider: gw.provider,
-          api_key: gw.api_key,
           is_active: gw.is_active,
           priority: gw.priority,
           scope_mode: gw.scope_mode,
@@ -3726,11 +3822,12 @@
   }
 
   function renderMetrics() {
-    // Overall dashboard KPIs (all events)
+    // Overall dashboard KPIs (real events only — excludes sandbox test transactions)
     let views = 0, clicks = 0, pixGen = 0, pixPaid = 0, revenue = 0;
     myEvents.forEach((e) => {
       if (e.event_type === 'pageview') views++;
       else if (e.event_type === 'click') clicks++;
+      else if (e.gateway_provider === 'sandbox') return;
       else if (e.event_type === 'pix_generated') pixGen++;
       else if (e.event_type === 'pix_paid') {
         pixPaid++;
@@ -3751,7 +3848,7 @@
     renderNewDashboard();
     renderDashboardCharts(myEvents);
 
-    // Metrics view (filtered by period + site)
+    // Metrics view (filtered by period + site; real sales KPIs exclude sandbox)
     const filtered = getFilteredMetricsEvents();
     let fViews = 0, fClicks = 0, fGen = 0, fPaid = 0, fRev = 0;
     const bySite = {};
@@ -3763,6 +3860,7 @@
 
       if (e.event_type === 'pageview') { fViews++; bySite[sid].views++; }
       else if (e.event_type === 'click') { fClicks++; }
+      else if (e.gateway_provider === 'sandbox') return;
       else if (e.event_type === 'pix_generated') { fGen++; bySite[sid].gen++; }
       else if (e.event_type === 'pix_paid') {
         const amt = Number(e.amount || 0);
@@ -3814,7 +3912,7 @@
       mensal: 'Plano Mensal (Principal)',
       trimestral: 'Plano Especial 1',
       semestral: 'Plano Especial 2',
-      extra12: 'Etapa Adicional (Upsell)',
+      extra12: 'Oferta de Upsell (Etapa 2)',
       outros: 'Outros'
     };
     const planBreakEl = $('metricsPlanBreakdown');
@@ -3858,9 +3956,10 @@
       const dt = new Date(e.created_at);
       const time = dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
         dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const testTag = e.gateway_provider === 'sandbox' ? ' <span class="status-pill neutral" style="margin-left:4px">Teste</span>' : '';
       return `<tr>
         <td>${time}</td>
-        <td>${badgeMap[e.event_type] || escapeHtml(e.event_type)}</td>
+        <td>${badgeMap[e.event_type] || escapeHtml(e.event_type)}${testTag}</td>
         <td>/${escapeHtml(site?.slug || '-')}</td>
         <td>${escapeHtml(e.plan_key || '-')}</td>
         <td><strong>${e.amount ? brl(e.amount) : '-'}</strong></td>

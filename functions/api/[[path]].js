@@ -51,7 +51,23 @@ function getFolderWiinpayKey(slug, env) {
     : '';
 }
 
-async function handleFolderWiinpayPix(body, slug, apiKey, awsBaseUrl) {
+async function computeWebhookSigHex(secret, seed) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(String(secret || '')),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`wp:${seed}`));
+  return Array.from(new Uint8Array(sigBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 24);
+}
+
+async function handleFolderWiinpayPix(body, slug, apiKey, awsBaseUrl, env) {
   const planoKey = String(body.plano || '').trim();
   const amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
     ? PLAN_PRICES[planoKey]
@@ -61,7 +77,13 @@ async function handleFolderWiinpayPix(body, slug, apiKey, awsBaseUrl) {
     return jsonResponse(400, { error: 'Valor inválido (mínimo R$ 3,00).' });
   }
 
-  const webhookUrl = body.webhook_url || (awsBaseUrl ? `${awsBaseUrl}/api/webhook` : undefined);
+  const extId = String(body.external_id || `sub_${Date.now()}`).trim();
+  let webhookUrl = body.webhook_url;
+  if (!webhookUrl && awsBaseUrl) {
+    const sig = await computeWebhookSigHex(env?.WEBHOOK_SECRET || apiKey, extId);
+    webhookUrl = `${awsBaseUrl}/api/webhook?wp_sig=${sig}&ext=${encodeURIComponent(extId)}`;
+  }
+
   const payload = {
     api_key: apiKey,
     value: Number(amount.toFixed(2)),
@@ -70,20 +92,25 @@ async function handleFolderWiinpayPix(body, slug, apiKey, awsBaseUrl) {
     description: String(body.description || 'Assinatura Exclusiva').slice(0, 200),
     ...(webhookUrl ? { webhook_url: webhookUrl } : {}),
     metadata: {
-      external_id: body.external_id || `sub_${Date.now()}`,
+      external_id: extId,
       plano: planoKey,
       slug
     }
   };
 
-  const wpRes = await fetch(WIINPAY_API_URL, {
+  const fetchOpts = {
     method: 'POST',
     headers: {
       'Accept': 'application/json',
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload)
-  });
+  };
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    fetchOpts.signal = AbortSignal.timeout(8000);
+  }
+
+  const wpRes = await fetch(WIINPAY_API_URL, fetchOpts);
 
   const wpData = await wpRes.json().catch(() => ({}));
   if (!wpRes.ok || !wpData?.data?.qr_code) {
@@ -91,7 +118,7 @@ async function handleFolderWiinpayPix(body, slug, apiKey, awsBaseUrl) {
     return jsonResponse(wpRes.status || 502, { error: msg, details: wpData });
   }
 
-  const paymentId = String(wpData.data.paymentId || body.external_id || `wp_${Date.now()}`);
+  const paymentId = String(wpData.data.paymentId || extId || `wp_${Date.now()}`);
   return jsonResponse(200, {
     transaction_id: paymentId,
     paymentId,
@@ -133,7 +160,7 @@ export async function onRequest(context) {
     const folderApiKey = getFolderWiinpayKey(folderSlug, env);
     if (folderApiKey) {
       try {
-        return await handleFolderWiinpayPix(parsedBody, folderSlug, folderApiKey, base);
+        return await handleFolderWiinpayPix(parsedBody, folderSlug, folderApiKey, base, env);
       } catch {
         return jsonResponse(502, { error: 'Erro interno ao comunicar com o gateway PIX.' });
       }

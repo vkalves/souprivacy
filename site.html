@@ -186,15 +186,15 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .checkout-overlay{position:fixed;inset:0;z-index:9999;display:none;align-items:flex-end;justify-content:center;background:var(--chk-surround);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:16px 16px 20px;overflow:hidden;overscroll-behavior:none;touch-action:none}
 .checkout-overlay.show{display:flex;animation:chk-fade .18s ease}
 @keyframes chk-fade{from{opacity:0}to{opacity:1}}
-.checkout-sheet{width:min(100%,420px);margin:0 auto;background:var(--chk-bg);color:var(--chk-ink);border-radius:24px;overflow:hidden;overscroll-behavior:none;touch-action:none;box-shadow:var(--chk-shadow);position:relative;animation:chk-up .22s cubic-bezier(.22,1,.36,1)}
+.checkout-sheet{width:min(100%,420px);max-height:92dvh;display:flex;flex-direction:column;margin:0 auto;background:var(--chk-bg);color:var(--chk-ink);border-radius:24px;overflow:hidden;overscroll-behavior:none;box-shadow:var(--chk-shadow);position:relative;animation:chk-up .22s cubic-bezier(.22,1,.36,1)}
 @keyframes chk-up{from{transform:translateY(16px) scale(.98);opacity:0}to{transform:none;opacity:1}}
-.checkout-topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 6px;background:var(--chk-card)}
+.checkout-topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 6px;background:var(--chk-card);flex:0 0 auto}
 .checkout-close{width:32px;height:32px;border-radius:50%;background:transparent;color:var(--chk-muted);display:inline-flex;align-items:center;justify-content:center;border:none;cursor:pointer;transition:background .15s ease,color .15s ease}
 .checkout-close:hover{background:#f5f5f5;color:var(--chk-ink)}
 .checkout-close svg{width:19px;height:19px}
 .checkout-topbar-title{font-size:15.5px;font-weight:700;color:var(--chk-ink);letter-spacing:-.01em}
 .checkout-topbar-spacer{width:32px;height:32px}
-.checkout-content{padding:6px 18px 20px}
+.checkout-content{padding:6px 18px 20px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:1 1 auto}
 .checkout-identity{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:14px}
 .checkout-avatar-ring{width:58px;height:58px;border-radius:50%;padding:2px;border:2px solid var(--chk-accent);background:#fff;margin-bottom:7px}
 .checkout-avatar{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
@@ -234,9 +234,9 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .checkout-disclaimer{margin:10px 4px 0;text-align:center;font-size:11px;color:#9ca3af;line-height:1.35}
 .checkout-error-msg{margin:8px 0 0;text-align:center;font-size:12px;color:#dc2626;font-weight:600;display:none}
 /* Step 2: PIX QR & Copia e Cola */
-.checkout-pix-step-head{display:flex;align-items:center;justify-content:space-between;background:var(--chk-accent-soft);border:1px solid var(--chk-accent-border);border-radius:14px;padding:10px 14px;margin-bottom:14px}
-.checkout-pix-step-plan{font-size:13.5px;font-weight:700;color:var(--chk-ink)}
-.checkout-pix-step-val{font-size:15px;font-weight:800;color:var(--chk-accent);font-variant-numeric:tabular-nums}
+.checkout-pix-step-head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--chk-accent-soft);border:1px solid var(--chk-accent-border);border-radius:14px;padding:10px 14px;margin-bottom:14px}
+.checkout-pix-step-plan{font-size:13.5px;font-weight:700;color:var(--chk-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checkout-pix-step-val{font-size:15px;font-weight:800;color:var(--chk-accent);font-variant-numeric:tabular-nums;flex:0 0 auto}
 .checkout-qr{width:min(100%,200px);aspect-ratio:1;border:1.5px solid var(--chk-accent-border);border-radius:16px;margin:0 auto 14px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;box-shadow:0 4px 16px rgba(238,122,42,.08)}
 .checkout-qr svg,.checkout-qr img,.checkout-qr canvas{width:100%!important;height:auto!important;max-width:180px}
 .checkout-pix-row{display:flex;align-items:center;gap:8px;border:1.5px solid var(--chk-accent);background:#fff;border-radius:999px;padding:4px 4px 4px 14px;margin-bottom:12px;min-width:0}
@@ -252,8 +252,8 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .checkout-confirmed p{color:var(--chk-muted);font-size:14px;margin-bottom:18px}
 @media (max-width:480px){
   .checkout-overlay{padding:0;align-items:flex-end}
-  .checkout-sheet{width:100%;max-height:100dvh;border-radius:24px 24px 0 0;overflow:hidden}
-  .checkout-content{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+  .checkout-sheet{width:100%;max-height:94dvh;border-radius:24px 24px 0 0;overflow:hidden}
+  .checkout-content{padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 }
 /* ===== Confirmação de Idade (+18) ===== */
 .age-overlay{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(253,252,250,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden;overscroll-behavior:none;touch-action:none}
@@ -287,8 +287,41 @@ body.chk-locked{position:fixed;left:0;right:0;width:100%}
 .chk-delivery-input-wrap{margin-bottom:12px}
 .chk-delivery-input{width:100%;height:44px;border-radius:12px;border:1.5px solid var(--chk-accent-border);background:#fff;padding:0 14px;font-size:14px;color:var(--chk-ink);outline:none;transition:border-color .15s ease}
 .chk-delivery-input:focus{border-color:var(--chk-accent)}
+/* Passo 4: Oferta Especial de Upsell */
+.chk-upsell-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px;flex-wrap:wrap}
+.chk-upsell-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:linear-gradient(118deg,#fff1e6 0%,#ffe3cc 100%);border:1px solid #f9cba6;color:#c2410c;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.chk-upsell-badge-dot{width:6px;height:6px;border-radius:50%;background:#ea580c;animation:chk-pulse 1.2s infinite ease-in-out}
+.chk-upsell-timer{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:#fef2f2;border:1px solid #fecaca;color:#dc2626;font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.chk-upsell-timer svg{width:13px;height:13px;flex:none}
+.chk-upsell-card{background:linear-gradient(180deg,#fffaf6 0%,#ffffff 55%);border:1.5px solid var(--chk-accent-border);border-radius:18px;padding:15px 15px 14px;margin-bottom:13px;box-shadow:0 8px 24px rgba(244,124,43,.1)}
+.chk-upsell-creator{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.chk-upsell-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--chk-accent);padding:1.5px;background:#fff;flex:none}
+.chk-upsell-creator-meta{min-width:0}
+.chk-upsell-status-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#059669;background:#ecfdf5;border:1px solid #a7f3d0;padding:2px 8px;border-radius:999px;margin-bottom:2px}
+.chk-upsell-creator-name{font-size:13px;font-weight:700;color:var(--chk-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk-upsell-title{font-size:17px;font-weight:800;color:#111827;line-height:1.25;margin:0 0 6px;letter-spacing:-.015em}
+.chk-upsell-desc{font-size:13px;color:var(--chk-muted);line-height:1.45;margin:0 0 12px}
+.chk-upsell-benefits{list-style:none;margin:0 0 13px;padding:0;display:flex;flex-direction:column;gap:7px}
+.chk-upsell-benefits li{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:#374151;line-height:1.35;font-weight:550}
+.chk-upsell-check{width:18px;height:18px;border-radius:50%;background:#ecfdf5;color:#10b981;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.chk-upsell-check svg{width:11px;height:11px}
+.chk-upsell-pricebox{background:#fff;border:1px solid #f3e4d8;border-radius:14px;padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chk-upsell-price-left{display:flex;flex-direction:column;gap:2px}
+.chk-upsell-old-row{display:flex;align-items:center;gap:6px;font-size:12px;color:#9ca3af}
+.chk-upsell-old-row s{color:#9ca3af;font-weight:600;font-variant-numeric:tabular-nums}
+.chk-upsell-off-pill{background:#10b981;color:#fff;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;letter-spacing:.02em}
+.chk-upsell-now-label{font-size:11.5px;color:var(--chk-muted);font-weight:600}
+.chk-upsell-now-price{font-size:22px;font-weight:850;color:#ea580c;line-height:1;font-variant-numeric:tabular-nums}
+.chk-upsell-cta{animation:chk-cta-glow 2.4s ease-in-out infinite}
+@keyframes chk-cta-glow{0%,100%{box-shadow:0 6px 16px -4px rgba(234,102,24,.45)}50%{box-shadow:0 10px 26px -3px rgba(234,102,24,.68)}}
+.chk-upsell-cta-price{background:rgba(255,255,255,.22);padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.chk-upsell-skip{display:block;width:100%;margin-top:10px;padding:9px 10px;border:none;background:transparent;color:#6b7280;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.chk-upsell-skip:hover{color:#374151}
+.chk-upsell-sub-actions{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px}
+.chk-upsell-back{background:none;border:none;color:#9ca3af;font-size:12px;font-weight:600;cursor:pointer;padding:4px 6px}
+.chk-upsell-back:hover{color:#4b5563}
 @media (prefers-reduced-motion:reduce){
-  .checkout-overlay,.checkout-sheet,.age-overlay,.age-card{transition:none;animation:none}
+  .checkout-overlay,.checkout-sheet,.age-overlay,.age-card,.chk-upsell-cta{transition:none;animation:none}
 }
 
 .unlock-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -491,7 +524,7 @@ body:not(.site-ready) .checkout-overlay{display:none!important}
         <p class="checkout-disclaimer">Pagamento único via PIX · Acesso liberado após aprovação</p>
       </div>
 
-      <!-- Passo 2: QR Code & Copia e Cola (WiinPay) -->
+      <!-- Passo 2: QR Code & Copia e Cola (PIX) -->
       <div id="chkForm" style="display:none">
         <div class="checkout-pix-step-head">
           <span class="checkout-pix-step-plan" id="chkPixPlano">Plano Mensal</span>
@@ -500,7 +533,7 @@ body:not(.site-ready) .checkout-overlay{display:none!important}
         <div class="checkout-qr" id="chkQr"></div>
         <div class="checkout-pix-row">
           <input id="chkPixCode" type="text" readonly="" value="Gerando seu Pix…">
-          <button class="checkout-pix-copy" type="button" onclick="copiarPix()">Copiar Pix</button>
+          <button class="checkout-pix-copy" id="chkPixCopyBtn" type="button" onclick="copiarPix()">Copiar Pix</button>
         </div>
         <button class="checkout-cta" type="button" onclick="consultarAgora()">Já fiz o pagamento</button>
         <p class="checkout-payment-status" id="chkStatus">
@@ -553,14 +586,65 @@ body:not(.site-ready) .checkout-overlay{display:none!important}
         </div>
 
         <div class="chk-delivery-input-wrap" id="chkWrapWhatsapp">
-          <input class="chk-delivery-input" id="chkInputWhatsapp" type="tel" inputmode="tel" placeholder="Digite seu WhatsApp com DDD (ex: 11 99999-9999)">
+          <input class="chk-delivery-input" id="chkInputWhatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="Digite seu WhatsApp com DDD (ex: 11 99999-9999)">
         </div>
         <div class="chk-delivery-input-wrap" id="chkWrapEmail" style="display:none">
-          <input class="chk-delivery-input" id="chkInputEmail" type="email" inputmode="email" placeholder="Digite seu melhor e-mail">
+          <input class="chk-delivery-input" id="chkInputEmail" type="email" inputmode="email" autocomplete="email" placeholder="Digite seu melhor e-mail">
         </div>
 
         <p class="checkout-error-msg" id="chkDeliveryError"></p>
         <button class="checkout-cta" id="chkDeliveryBtn" type="button" onclick="avancarPosPagamento()">Continuar</button>
+      </div>
+
+      <!-- Passo 4: Oferta Especial de Upsell -->
+      <div id="chkUpsell" style="display:none">
+        <div class="chk-upsell-top">
+          <span class="chk-upsell-badge"><span class="chk-upsell-badge-dot" aria-hidden="true"></span><span id="chkUpsellBadge">OFERTA ÚNICA · SÓ AGORA</span></span>
+          <span class="chk-upsell-timer" id="chkUpsellTimerWrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+            <span id="chkUpsellTimer">05:00</span>
+          </span>
+        </div>
+
+        <div class="chk-upsell-card">
+          <div class="chk-upsell-creator">
+            <img class="chk-upsell-avatar" id="chkUpsellAvatar" alt="">
+            <div class="chk-upsell-creator-meta">
+              <div class="chk-upsell-status-pill">✓ Assinatura confirmada</div>
+              <div class="chk-upsell-creator-name" id="chkUpsellCreatorName">Criadora VIP</div>
+            </div>
+          </div>
+
+          <h2 class="chk-upsell-title" id="chkUpsellTitle">Desbloqueie o Pacote VIP Completo</h2>
+          <p class="chk-upsell-desc" id="chkUpsellDesc">Aproveite agora com desconto exclusivo antes de sair desta página e receba tudo liberado junto com sua assinatura.</p>
+
+          <ul class="chk-upsell-benefits" id="chkUpsellBenefits"></ul>
+
+          <div class="chk-upsell-pricebox">
+            <div class="chk-upsell-price-left">
+              <div class="chk-upsell-old-row" id="chkUpsellOldWrap">
+                <span>De <s id="chkUpsellOldPrice">R$ 39,90</s></span>
+                <span class="chk-upsell-off-pill" id="chkUpsellDiscountBadge">-70% OFF</span>
+              </div>
+              <span class="chk-upsell-now-label">Pagamento único via PIX</span>
+            </div>
+            <div class="chk-upsell-now-price" id="chkUpsellPrice">R$ 12,00</div>
+          </div>
+        </div>
+
+        <button class="checkout-cta chk-upsell-cta" id="chkUpsellBtn" type="button" onclick="gerarPixUpsell()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          <span id="chkUpsellBtnTxt">LIBERAR OFERTA AGORA</span>
+          <span class="chk-upsell-cta-price" id="chkUpsellBtnPrice">R$ 12,00</span>
+        </button>
+
+        <p class="checkout-error-msg" id="chkUpsellError"></p>
+
+        <button class="chk-upsell-skip" id="chkUpsellSkipBtn" type="button" style="display:none" onclick="recusarUpsell()">Não obrigado, ir apenas para minha assinatura</button>
+
+        <div class="chk-upsell-sub-actions">
+          <button class="chk-upsell-back" type="button" onclick="voltarParaEntrega()">← Alterar forma de entrega</button>
+        </div>
       </div>
     </div>
   </div>
@@ -728,8 +812,185 @@ function travarScrollFundo(travar){
 }
 
 document.getElementById('checkoutOverlay').addEventListener('touchmove', function(e){
-  e.preventDefault();
+  if(!e.target || !e.target.closest || !e.target.closest('.checkout-content')){
+    e.preventDefault();
+  }
 }, { passive: false });
+
+function normalizeRedirectUrl(rawUrl){
+  var s = String(rawUrl || '').trim();
+  if(!s) return 'https://www.souprivacy.com';
+  if(/^(javascript|data|vbscript):/i.test(s)) return 'https://www.souprivacy.com';
+  if(/^https?:\/\//i.test(s)) return s;
+  if(s[0] === '/' && s[1] !== '/') return s;
+  return 'https://' + s.replace(/^\/+/, '');
+}
+
+function getPostPaymentConfig(){
+  var cfg = window.__SITE_CONFIG || {};
+  var isCustom = cfg.postPaymentMode === 'custom';
+  var pp = (isCustom && cfg.postPayment && typeof cfg.postPayment === 'object') ? cfg.postPayment : {};
+  var rawExtra = Number(pp.extraAmount);
+  var extraAmount = (isCustom && isFinite(rawExtra) && rawExtra >= 3) ? rawExtra : 12.00;
+  var defaultOld = Math.max(39.90, Math.ceil(extraAmount * 2.4) - 0.10);
+  var hasExplicitOld = isCustom && pp.upsellOldPrice !== undefined && pp.upsellOldPrice !== '' && pp.upsellOldPrice !== null;
+  var rawOld = hasExplicitOld ? Number(pp.upsellOldPrice) : defaultOld;
+  var upsellOldPrice = isFinite(rawOld) ? rawOld : defaultOld;
+  var defaultBenefits = [
+    'Envio imediato junto com sua assinatura',
+    'Vídeos extras exclusivos e bastidores sem censura',
+    'Acesso prioritário vitalício ao pacote bônus'
+  ];
+  var benefits = defaultBenefits;
+  if(isCustom && Array.isArray(pp.upsellBenefits)){
+    var cleanArr = pp.upsellBenefits.map(function(x){ return String(x || '').trim(); }).filter(Boolean);
+    if(cleanArr.length) benefits = cleanArr;
+  } else if(isCustom && typeof pp.upsellBenefits === 'string' && pp.upsellBenefits.trim()){
+    var splitArr = pp.upsellBenefits.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    if(splitArr.length) benefits = splitArr;
+  }
+  var hasExplicitTimer = isCustom && pp.upsellTimerMinutes !== undefined && pp.upsellTimerMinutes !== '' && pp.upsellTimerMinutes !== null;
+  var timerMin = hasExplicitTimer ? Math.max(0, Math.min(60, Number(pp.upsellTimerMinutes) || 0)) : 5;
+  return {
+    isCustom: isCustom,
+    title: (isCustom && pp.title && String(pp.title).trim()) || 'Pagamento confirmado!',
+    subtitle: (isCustom && pp.subtitle && String(pp.subtitle).trim()) || 'Escolha onde deseja receber os conteúdos:',
+    buttonText: (isCustom && pp.buttonText && String(pp.buttonText).trim()) || 'Continuar',
+    enableExtraStep: isCustom ? pp.enableExtraStep !== false : true,
+    extraAmount: extraAmount,
+    redirectUrl: normalizeRedirectUrl(isCustom ? pp.redirectUrl : ''),
+    upsellBadge: (isCustom && pp.upsellBadge && String(pp.upsellBadge).trim()) || 'OFERTA ÚNICA · SÓ AGORA',
+    upsellTitle: (isCustom && pp.upsellTitle && String(pp.upsellTitle).trim()) || 'Desbloqueie o Pacote VIP Completo',
+    upsellDesc: (isCustom && pp.upsellDesc && String(pp.upsellDesc).trim()) || 'Aproveite agora com desconto exclusivo antes de sair desta página e receba tudo liberado junto com sua assinatura.',
+    upsellBenefits: benefits,
+    upsellOldPrice: upsellOldPrice,
+    upsellButtonText: (isCustom && pp.upsellButtonText && String(pp.upsellButtonText).trim()) || 'LIBERAR OFERTA AGORA',
+    upsellTimerMinutes: timerMin,
+    allowSkip: isCustom ? pp.allowSkip === true : false
+  };
+}
+
+function setCheckoutTitle(txt){
+  var el = document.getElementById('chkTopTitle');
+  if(el) el.textContent = txt;
+}
+
+function resetCheckoutScroll(){
+  var content = document.querySelector('#checkoutOverlay .checkout-content');
+  if(content) content.scrollTop = 0;
+}
+
+var upsellTimerIv = null;
+var upsellRemainingSec = 0;
+
+function pararTimerUpsell(){
+  if(upsellTimerIv){ clearInterval(upsellTimerIv); upsellTimerIv = null; }
+}
+
+function formatTimerMMSS(sec){
+  var s = Math.max(0, Math.floor(sec));
+  var m = Math.floor(s / 60);
+  var r = s % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+}
+
+function iniciarTimerUpsell(minutos){
+  pararTimerUpsell();
+  var wrap = document.getElementById('chkUpsellTimerWrap');
+  var el = document.getElementById('chkUpsellTimer');
+  if(!wrap || !el) return;
+  if(!minutos || minutos <= 0){
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = '';
+  upsellRemainingSec = Math.round(minutos * 60);
+  el.textContent = formatTimerMMSS(upsellRemainingSec);
+  upsellTimerIv = setInterval(function(){
+    upsellRemainingSec -= 1;
+    if(upsellRemainingSec <= 0){
+      el.textContent = 'Últimos segundos';
+      pararTimerUpsell();
+      return;
+    }
+    el.textContent = formatTimerMMSS(upsellRemainingSec);
+  }, 1000);
+}
+
+function aplicarConfigPosPagamento(){
+  var pp = getPostPaymentConfig();
+  var dTitle = document.querySelector('.chk-delivery-title');
+  var dSub = document.querySelector('.chk-delivery-sub');
+  var dBtn = document.getElementById('chkDeliveryBtn');
+  if(dTitle) dTitle.textContent = pp.title;
+  if(dSub) dSub.textContent = pp.subtitle;
+  if(dBtn) dBtn.textContent = pp.buttonText;
+
+  var cfg = window.__SITE_CONFIG || {};
+  var creatorName = (cfg.displayName && String(cfg.displayName).trim()) || 'Criadora VIP';
+  var uCreator = document.getElementById('chkUpsellCreatorName');
+  if(uCreator) uCreator.textContent = creatorName;
+  var uBadge = document.getElementById('chkUpsellBadge');
+  if(uBadge) uBadge.textContent = pp.upsellBadge;
+  var uTitle = document.getElementById('chkUpsellTitle');
+  if(uTitle) uTitle.textContent = pp.upsellTitle;
+  var uDesc = document.getElementById('chkUpsellDesc');
+  if(uDesc) uDesc.textContent = pp.upsellDesc;
+
+  var uList = document.getElementById('chkUpsellBenefits');
+  if(uList){
+    uList.innerHTML = '';
+    var checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>';
+    pp.upsellBenefits.slice(0, 6).forEach(function(item){
+      var li = document.createElement('li');
+      var icon = document.createElement('span');
+      icon.className = 'chk-upsell-check';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = checkSvg;
+      var txt = document.createElement('span');
+      txt.textContent = item;
+      li.appendChild(icon);
+      li.appendChild(txt);
+      uList.appendChild(li);
+    });
+  }
+
+  var uOldWrap = document.getElementById('chkUpsellOldWrap');
+  var uOldPrice = document.getElementById('chkUpsellOldPrice');
+  var uDiscount = document.getElementById('chkUpsellDiscountBadge');
+  if(uOldWrap){
+    if(pp.upsellOldPrice > pp.extraAmount){
+      var pct = Math.min(95, Math.max(5, Math.round((1 - pp.extraAmount / pp.upsellOldPrice) * 100)));
+      if(uOldPrice) uOldPrice.textContent = brl(pp.upsellOldPrice);
+      if(uDiscount) uDiscount.textContent = '-' + pct + '% OFF';
+      uOldWrap.style.display = '';
+    } else {
+      uOldWrap.style.display = 'none';
+    }
+  }
+  var uPrice = document.getElementById('chkUpsellPrice');
+  if(uPrice) uPrice.textContent = brl(pp.extraAmount);
+  var uBtnTxt = document.getElementById('chkUpsellBtnTxt');
+  if(uBtnTxt) uBtnTxt.textContent = pp.upsellButtonText;
+  var uBtnPrice = document.getElementById('chkUpsellBtnPrice');
+  if(uBtnPrice) uBtnPrice.textContent = brl(pp.extraAmount);
+  var uSkip = document.getElementById('chkUpsellSkipBtn');
+  if(uSkip) uSkip.style.display = pp.allowSkip ? '' : 'none';
+}
+window.aplicarConfigPosPagamento = aplicarConfigPosPagamento;
+
+(function initWhatsappMask(){
+  var inp = document.getElementById('chkInputWhatsapp');
+  if(!inp) return;
+  inp.addEventListener('input', function(){
+    var d = inp.value.replace(/\D/g, '').slice(0, 13);
+    if(d.length <= 2) inp.value = d;
+    else if(d.length <= 6) inp.value = '(' + d.slice(0, 2) + ') ' + d.slice(2);
+    else if(d.length <= 10) inp.value = '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+    else if(d.length === 11) inp.value = '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    else inp.value = '+' + d.slice(0, 2) + ' (' + d.slice(2, 4) + ') ' + d.slice(4, 9) + '-' + d.slice(9);
+  });
+})();
 
 function selecionarPlanoCheckout(plano){
   var p = PLANOS[plano]; if(!p) return;
@@ -746,6 +1007,7 @@ function selecionarPlanoCheckout(plano){
 
 var etapaPagamento = 'plano';
 var entregaEscolhida = 'whatsapp';
+var contatoEscolhido = '';
 
 function selecionarEntrega(tipo){
   entregaEscolhida = tipo;
@@ -760,7 +1022,7 @@ function selecionarEntrega(tipo){
   if(errEl){ errEl.style.display = 'none'; errEl.textContent = ''; }
 }
 
-async function avancarPosPagamento(){
+function avancarPosPagamento(){
   var errEl = document.getElementById('chkDeliveryError');
   errEl.style.display = 'none'; errEl.textContent = '';
   var contato = '';
@@ -779,15 +1041,51 @@ async function avancarPosPagamento(){
       return;
     }
   }
+  contatoEscolhido = contato;
 
-  var btn = document.getElementById('chkDeliveryBtn');
-  btn.disabled = true;
-  btn.textContent = 'GERANDO PIX...';
+  var pp = getPostPaymentConfig();
+  if(!pp.enableExtraStep){
+    window.location.href = pp.redirectUrl;
+    return;
+  }
+
+  aplicarConfigPosPagamento();
+  var uErr = document.getElementById('chkUpsellError');
+  if(uErr){ uErr.style.display = 'none'; uErr.textContent = ''; }
+  document.getElementById('chkPago').style.display = 'none';
+  document.getElementById('chkUpsell').style.display = '';
+  setCheckoutTitle('Oferta Exclusiva');
+  iniciarTimerUpsell(pp.upsellTimerMinutes);
+  resetCheckoutScroll();
+}
+
+function voltarParaEntrega(){
+  document.getElementById('chkUpsell').style.display = 'none';
+  document.getElementById('chkPago').style.display = '';
+  setCheckoutTitle('Acesso Confirmado');
+  resetCheckoutScroll();
+}
+
+function recusarUpsell(){
+  pararTimerUpsell();
+  if(checkIv){ clearInterval(checkIv); checkIv = null; }
+  var pp = getPostPaymentConfig();
+  window.location.href = pp.redirectUrl;
+}
+
+async function gerarPixUpsell(){
+  var pp = getPostPaymentConfig();
+  var btn = document.getElementById('chkUpsellBtn');
+  var btnTxt = document.getElementById('chkUpsellBtnTxt');
+  var errEl = document.getElementById('chkUpsellError');
+  if(errEl){ errEl.style.display = 'none'; errEl.textContent = ''; }
+  if(btn) btn.disabled = true;
+  if(btnTxt) btnTxt.textContent = 'GERANDO PIX...';
+
   etapaPagamento = 'extra12';
   txAtual = 'ext_' + Date.now();
   var code = '', errMsg = '';
-  var extraVal = Number(window.__SITE_CONFIG && window.__SITE_CONFIG.postPayment && window.__SITE_CONFIG.postPayment.extraAmount);
-  var extraAmount = (isFinite(extraVal) && extraVal >= 3) ? extraVal : 12.00;
+  var extraAmount = pp.extraAmount;
   var modelName = (window.__SITE_CONFIG && window.__SITE_CONFIG.displayName) || 'Criadora VIP';
   try{
     var r = await fetch('/api/pix', {
@@ -796,7 +1094,9 @@ async function avancarPosPagamento(){
       body: JSON.stringify({
         amount: extraAmount,
         plano: 'extra12',
-        description: modelName + ' — Etapa Final (' + entregaEscolhida + ')',
+        description: modelName + ' — ' + pp.upsellTitle.slice(0, 60) + ' (' + entregaEscolhida + ')',
+        delivery_method: entregaEscolhida,
+        contact: contatoEscolhido,
         external_id: txAtual
       })
     });
@@ -810,35 +1110,44 @@ async function avancarPosPagamento(){
   } catch(e){
     errMsg = 'Erro de conexão ao gerar o Pix. Tente novamente.';
   }
-  btn.disabled = false;
-  btn.textContent = 'Continuar';
+  if(btn) btn.disabled = false;
+  if(btnTxt) btnTxt.textContent = pp.upsellButtonText;
   if(!code){
-    errEl.textContent = errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
-    errEl.style.display = 'block';
+    if(errEl){
+      errEl.textContent = errMsg || 'Não foi possível gerar o Pix agora. Tente novamente.';
+      errEl.style.display = 'block';
+    }
     return;
   }
 
-  document.getElementById('chkPixPlano').textContent = 'Liberação de Acesso';
+  document.getElementById('chkPixPlano').textContent = pp.upsellTitle || 'Oferta VIP Exclusiva';
   document.getElementById('chkPixPreco').textContent = brl(extraAmount);
-  document.getElementById('chkPago').style.display = 'none';
+  document.getElementById('chkUpsell').style.display = 'none';
   document.getElementById('chkForm').style.display = '';
+  setCheckoutTitle('Liberar Oferta VIP');
   document.getElementById('chkPixCode').value = code;
   document.getElementById('chkStatusText').textContent = 'Aguardando confirmação do pagamento';
   renderizarQRCode('chkQr', code);
-  iniciarPollingStatus(5000);
+  resetCheckoutScroll();
+  iniciarPollingStatus(3000);
 }
 
 function abrirCheckout(plano){
   var p=PLANOS[plano]; if(!p) return;
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  pararTimerUpsell();
   etapaPagamento = 'plano';
+  contatoEscolhido = '';
   selecionarPlanoCheckout(plano);
   selecionarEntrega('whatsapp');
+  aplicarConfigPosPagamento();
   var idEl=document.querySelector('.checkout-identity');
   if(idEl) idEl.style.display='';
   document.getElementById('chkStepSummary').style.display='';
   document.getElementById('chkForm').style.display='none';
   document.getElementById('chkPago').style.display='none';
+  document.getElementById('chkUpsell').style.display='none';
+  setCheckoutTitle('Assinaturas');
   var errEl=document.getElementById('chkErrorMsg');
   errEl.style.display='none'; errEl.textContent='';
   var btn=document.getElementById('chkFinalizarBtn');
@@ -846,30 +1155,41 @@ function abrirCheckout(plano){
   document.getElementById('chkFinalizarTxt').textContent='FINALIZAR COMPRA';
   travarScrollFundo(true);
   document.getElementById('checkoutOverlay').classList.add('show');
+  resetCheckoutScroll();
 }
 function fecharCheckout(){
   document.getElementById('checkoutOverlay').classList.remove('show');
   travarScrollFundo(false);
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
+  pararTimerUpsell();
 }
 function voltarResumo(){
   if(checkIv){ clearInterval(checkIv); checkIv=null; }
   document.getElementById('chkForm').style.display='none';
   if(etapaPagamento === 'extra12'){
-    document.getElementById('chkPago').style.display='';
+    document.getElementById('chkUpsell').style.display='';
+    setCheckoutTitle('Oferta Exclusiva');
+    resetCheckoutScroll();
     return;
   }
   var idEl=document.querySelector('.checkout-identity');
   if(idEl) idEl.style.display='';
   document.getElementById('chkStepSummary').style.display='';
+  setCheckoutTitle('Assinaturas');
+  resetCheckoutScroll();
 }
 document.addEventListener('keydown', function(e){
   if(e.key==='Escape' && document.getElementById('checkoutOverlay').classList.contains('show')) fecharCheckout();
 });
 function copiarPix(){
   var inp=document.getElementById('chkPixCode');
-  if(!inp.value || inp.value==='Gerando seu Pix…') return;
-  var ok=function(){ var b=inp.nextElementSibling; b.textContent='Copiado!'; setTimeout(function(){ b.textContent='Copiar Pix'; },2000); };
+  if(!inp || !inp.value || inp.value==='Gerando seu Pix…') return;
+  var ok=function(){
+    var b=document.getElementById('chkPixCopyBtn') || inp.nextElementSibling;
+    if(!b) return;
+    b.textContent='Copiado!';
+    setTimeout(function(){ b.textContent='Copiar Pix'; },2000);
+  };
   if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(inp.value).then(ok).catch(function(){ inp.select(); try{document.execCommand('copy');ok();}catch(e){} }); }
   else { inp.select(); try{document.execCommand('copy');ok();}catch(e){} }
 }
@@ -917,45 +1237,73 @@ async function iniciarPagamentoPix(){
   if(idEl) idEl.style.display='none';
   document.getElementById('chkStepSummary').style.display='none';
   document.getElementById('chkForm').style.display='';
+  setCheckoutTitle('Pagamento via PIX');
   document.getElementById('chkPixPlano').textContent=p.label;
   document.getElementById('chkPixPreco').textContent=brl(p.preco);
   document.getElementById('chkPixCode').value=code;
   document.getElementById('chkStatusText').textContent='Aguardando confirmação do pagamento';
   renderizarQRCode('chkQr',code);
-  iniciarPollingStatus(5000);
+  resetCheckoutScroll();
+  iniciarPollingStatus(3000);
 }
+var checkingPix = false;
+var lastReturnCheckAt = 0;
 function iniciarPollingStatus(intervalo){
   if(checkIv) clearInterval(checkIv);
-  checkIv=setInterval(verificarStatusPix, intervalo || 5000);
+  checkIv=setInterval(function(){ verificarStatusPix(false); }, intervalo || 3000);
 }
-async function verificarStatusPix(){
+async function verificarStatusPix(force){
+  if(!txAtual || checkingPix) return false;
+  checkingPix = true;
   try{
-    var r=await fetch('/api/check-pix?id='+encodeURIComponent(txAtual));
+    var url = '/api/check-pix?id=' + encodeURIComponent(txAtual) + (force ? '&force=1' : '');
+    var r=await fetch(url);
     if(r.ok){
       var d=await r.json();
       if(d.status==='paid'){
         if(checkIv){ clearInterval(checkIv); checkIv=null; }
         if(etapaPagamento === 'extra12'){
-          window.location.href = (window.__SITE_CONFIG && window.__SITE_CONFIG.postPayment && window.__SITE_CONFIG.postPayment.redirectUrl) || 'https://www.souprivacy.com';
+          pararTimerUpsell();
+          var st = document.getElementById('chkStatusText');
+          if(st) st.textContent = 'Pagamento confirmado! Liberando acesso...';
+          var pp = getPostPaymentConfig();
+          setTimeout(function(){ window.location.href = pp.redirectUrl; }, 450);
           return true;
         }
+        aplicarConfigPosPagamento();
         document.getElementById('chkForm').style.display='none';
         document.getElementById('chkPago').style.display='';
+        setCheckoutTitle('Acesso Confirmado');
+        resetCheckoutScroll();
         return true;
       }
     }
-  }catch(e){}
+  }catch(e){} finally {
+    checkingPix = false;
+  }
   return false;
 }
 async function consultarAgora(){
   var st=document.getElementById('chkStatusText');
   if(st) st.textContent='Verificando pagamento...';
-  var pago=await verificarStatusPix();
+  var pago=await verificarStatusPix(true);
   if(!pago && st){
     st.textContent='Pagamento ainda não identificado. Aguarde alguns segundos…';
     iniciarPollingStatus(3000);
   }
 }
+function verificarAoVoltarDoBanco(){
+  var ov = document.getElementById('checkoutOverlay');
+  var fm = document.getElementById('chkForm');
+  if(!ov || !ov.classList.contains('show') || !fm || fm.style.display === 'none' || !txAtual) return;
+  if(Date.now() - lastReturnCheckAt < 1500) return;
+  lastReturnCheckAt = Date.now();
+  verificarStatusPix(true);
+}
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible') verificarAoVoltarDoBanco();
+});
+window.addEventListener('focus', verificarAoVoltarDoBanco);
 
 /* ===== confirmação de idade (+18) ===== */
 var ageGateInitialized = false;
@@ -1142,7 +1490,7 @@ function renderizarQRCode(containerId, texto){
       coverImg.src = bannerUrl;
       coverImg.alt = 'Capa de ' + name;
     }
-    document.querySelectorAll('.profile-photo, .age-avatar, .checkout-avatar').forEach(function(img){
+    document.querySelectorAll('.profile-photo, .age-avatar, .checkout-avatar, .chk-upsell-avatar').forEach(function(img){
       img.src = avatarUrl;
       img.alt = name;
     });
@@ -1317,29 +1665,9 @@ function renderizarQRCode(containerId, texto){
       }
     }
 
-    // Personalização do pós-pagamento
-    var pp = cfg.postPayment || {};
-    if(cfg.postPaymentMode === 'custom'){
-      var dTitle = document.querySelector('.chk-delivery-title');
-      var dSub = document.querySelector('.chk-delivery-sub');
-      var dBtn = document.getElementById('chkDeliveryBtn');
-      if(dTitle && pp.title) dTitle.textContent = pp.title;
-      if(dSub && pp.subtitle) dSub.textContent = pp.subtitle;
-      if(dBtn && pp.buttonText) dBtn.textContent = pp.buttonText;
-      if(pp.enableExtraStep === false){
-        window.avancarPosPagamento = function(){
-          var errEl = document.getElementById('chkDeliveryError');
-          if(errEl){ errEl.style.display='none'; errEl.textContent=''; }
-          if(window.entregaEscolhida === 'whatsapp'){
-            var w = (document.getElementById('chkInputWhatsapp').value || '').trim();
-            if(w.replace(/\D/g,'').length < 10){ errEl.textContent='Informe um número de WhatsApp válido com DDD.'; errEl.style.display='block'; return; }
-          } else if(window.entregaEscolhida === 'email'){
-            var em = (document.getElementById('chkInputEmail').value || '').trim();
-            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ errEl.textContent='Informe um endereço de e-mail válido.'; errEl.style.display='block'; return; }
-          }
-          window.location.href = pp.redirectUrl || 'https://www.souprivacy.com';
-        };
-      }
+    // Personalização do pós-pagamento e upsell
+    if(typeof window.aplicarConfigPosPagamento === 'function'){
+      window.aplicarConfigPosPagamento();
     }
 
     if(!pageviewTracked){

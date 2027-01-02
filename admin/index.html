@@ -887,8 +887,8 @@
                 <div class="card hidden" id="etab-pos">
                   <div class="toggle-row" style="margin-bottom:16px">
                     <div class="toggle-info">
-                      <div class="toggle-title">Personalizar tela de pós-pagamento</div>
-                      <div class="toggle-desc">Desativado: mantém o padrão (WhatsApp / E-mail / Site + etapa PIX). Ativado: personalize textos, valor extra e link de destino.</div>
+                      <div class="toggle-title">Personalizar pós-pagamento e oferta de upsell</div>
+                      <div class="toggle-desc">Desativado: usa o padrão otimizado (escolha de entrega + oferta VIP de R$ 12,00). Ativado: personalize textos, benefícios, cronômetro, preço âncora, valor e link final.</div>
                     </div>
                     <label class="switch"><input type="checkbox" id="edCustomPostPay"><span class="slider"></span></label>
                   </div>
@@ -902,7 +902,7 @@
                       <input class="form-input" id="edPpSub" type="text" placeholder="Escolha onde deseja receber os conteúdos:">
                     </div>
                     <div class="form-group">
-                      <label class="form-label" for="edPpBtn">Texto do botão</label>
+                      <label class="form-label" for="edPpBtn">Texto do botão de entrega</label>
                       <input class="form-input" id="edPpBtn" type="text" placeholder="Continuar">
                     </div>
                     <div class="form-group">
@@ -912,16 +912,66 @@
                     <div class="form-group full">
                       <div class="toggle-row">
                         <div class="toggle-info">
-                          <div class="toggle-title">Ativar etapa de pagamento adicional (upsell)</div>
-                          <div class="toggle-desc">Se desativado, o cliente é redirecionado diretamente após escolher a forma de entrega.</div>
+                          <div class="toggle-title">Ativar oferta especial de upsell (etapa PIX adicional)</div>
+                          <div class="toggle-desc">Exibe um cartão de oferta de alta conversão logo após o cliente escolher onde receber. Desative para redirecionar direto.</div>
                         </div>
                         <label class="switch"><input type="checkbox" id="edPpExtraStep" checked><span class="slider"></span></label>
                       </div>
                     </div>
-                    <div class="form-group" id="edPpExtraAmountWrap">
-                      <label class="form-label" for="edPpExtraAmount">Valor da etapa adicional (R$)</label>
-                      <input class="form-input" id="edPpExtraAmount" type="number" step="0.01" min="3" value="12.00">
-                      <span class="form-hint">Padrão: R$ 12,00 (mínimo R$ 3,00).</span>
+
+                    <div class="form-group full" id="edPpExtraAmountWrap">
+                      <div class="item-card" style="margin:0;background:var(--surface-soft,#f8fafc)">
+                        <div class="item-card-head" style="margin-bottom:12px">
+                          <span class="item-card-title">Configuração da Oferta de Upsell</span>
+                          <span class="status-pill approved">Alta conversão</span>
+                        </div>
+                        <div class="form-grid">
+                          <div class="form-group">
+                            <label class="form-label" for="edPpUpsellBadge">Selo de urgência (topo)</label>
+                            <input class="form-input" id="edPpUpsellBadge" type="text" placeholder="OFERTA ÚNICA · SÓ AGORA">
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="edPpUpsellTimer">Cronômetro (minutos)</label>
+                            <input class="form-input" id="edPpUpsellTimer" type="number" min="0" max="60" step="1" value="5">
+                            <span class="form-hint">Use 0 para ocultar o cronômetro regressivo.</span>
+                          </div>
+                          <div class="form-group full">
+                            <label class="form-label" for="edPpUpsellTitle">Título da oferta</label>
+                            <input class="form-input" id="edPpUpsellTitle" type="text" placeholder="Desbloqueie o Pacote VIP Completo">
+                          </div>
+                          <div class="form-group full">
+                            <label class="form-label" for="edPpUpsellDesc">Descrição persuasiva</label>
+                            <textarea class="form-textarea" id="edPpUpsellDesc" rows="2" placeholder="Aproveite agora com desconto exclusivo antes de sair desta página e receba tudo liberado junto com sua assinatura."></textarea>
+                          </div>
+                          <div class="form-group full">
+                            <label class="form-label" for="edPpUpsellBenefits">Benefícios incluídos (1 por linha)</label>
+                            <textarea class="form-textarea" id="edPpUpsellBenefits" rows="3" placeholder="Envio imediato junto com sua assinatura&#10;Vídeos extras exclusivos e bastidores sem censura&#10;Acesso prioritário vitalício ao pacote bônus"></textarea>
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="edPpUpsellOldPrice">Preço âncora "De:" (R$)</label>
+                            <input class="form-input" id="edPpUpsellOldPrice" type="number" step="0.01" min="0" value="39.90">
+                            <span class="form-hint">Calcula a tag % OFF automaticamente. Use 0 para ocultar.</span>
+                          </div>
+                          <div class="form-group">
+                            <label class="form-label" for="edPpExtraAmount">Valor promocional do upsell (R$)</label>
+                            <input class="form-input" id="edPpExtraAmount" type="number" step="0.01" min="3" value="12.00">
+                            <span class="form-hint">Padrão: R$ 12,00 (mínimo R$ 3,00).</span>
+                          </div>
+                          <div class="form-group full">
+                            <label class="form-label" for="edPpUpsellBtn">Texto do botão da oferta</label>
+                            <input class="form-input" id="edPpUpsellBtn" type="text" placeholder="LIBERAR OFERTA AGORA">
+                          </div>
+                          <div class="form-group full">
+                            <div class="toggle-row">
+                              <div class="toggle-info">
+                                <div class="toggle-title">Mostrar opção "Recusar oferta e ir ao acesso"</div>
+                                <div class="toggle-desc">Quando ativado, exibe um botão discreto para pular o upsell e seguir direto para o link final.</div>
+                              </div>
+                              <label class="switch"><input type="checkbox" id="edPpAllowSkip"><span class="slider"></span></label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -972,17 +1022,41 @@
                     <div id="pmPostsWrap"></div>
                     <div id="pmMediaWrap" class="hidden"></div>
                   </div>
-                  <div id="pmPostPayView" class="pm-postpay-card hidden">
+                  <div id="pmPostPayView" class="pm-postpay-card hidden" style="padding-bottom:24px">
                     <div class="pm-postpay-check">✓</div>
-                    <div style="font-size:15px;font-weight:800;color:#111827;margin-bottom:5px" id="pmPpTitle">Pagamento confirmado!</div>
-                    <div style="font-size:11.5px;color:#6b7280;margin-bottom:14px" id="pmPpSub">Escolha onde deseja receber os conteúdos:</div>
-                    <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;text-align:left">
-                      <div style="padding:9px 11px;border:1.5px solid #f47c2b;border-radius:10px;font-size:11.5px;font-weight:700;background:#fff4ec;color:#111827">WhatsApp</div>
-                      <div style="padding:9px 11px;border:1px solid #e5e7eb;border-radius:10px;font-size:11.5px;font-weight:600;color:#374151">E-mail</div>
-                      <div style="padding:9px 11px;border:1px solid #e5e7eb;border-radius:10px;font-size:11.5px;font-weight:600;color:#374151">Acessar direto no site</div>
+                    <div style="font-size:14.5px;font-weight:800;color:#111827;margin-bottom:4px" id="pmPpTitle">Pagamento confirmado!</div>
+                    <div style="font-size:11px;color:#6b7280;margin-bottom:10px" id="pmPpSub">Escolha onde deseja receber os conteúdos:</div>
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;text-align:left">
+                      <div style="padding:7px 10px;border:1.5px solid #f47c2b;border-radius:10px;font-size:11px;font-weight:700;background:#fff4ec;color:#111827">WhatsApp</div>
+                      <div style="padding:7px 10px;border:1px solid #e5e7eb;border-radius:10px;font-size:11px;font-weight:600;color:#374151">E-mail</div>
+                      <div style="padding:7px 10px;border:1px solid #e5e7eb;border-radius:10px;font-size:11px;font-weight:600;color:#374151">Dentro do próprio site</div>
                     </div>
-                    <div class="pm-plan-btn" style="justify-content:center" id="pmPpBtn">Continuar</div>
-                    <div style="font-size:10px;color:#6b7280;margin-top:8px" id="pmPpExtraHint">Etapa adicional ativa: R$ 12,00</div>
+                    <div class="pm-plan-btn" style="justify-content:center;font-size:11.5px;padding:9px 12px" id="pmPpBtn">Continuar</div>
+
+                    <!-- Preview ao vivo do Cartão de Upsell -->
+                    <div id="pmPpUpsellCard" style="margin-top:12px;padding:11px;border-radius:14px;border:1.5px solid #fbd3b6;background:linear-gradient(180deg,#fff9f4 0%,#ffffff 60%);text-align:left">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:7px;flex-wrap:wrap">
+                        <span id="pmPpUpsellBadge" style="font-size:8.5px;font-weight:800;color:#c2410c;background:#ffebd9;border:1px solid #f9cba6;padding:2px 6px;border-radius:999px;text-transform:uppercase">OFERTA ÚNICA · SÓ AGORA</span>
+                        <span id="pmPpUpsellTimer" style="font-size:9px;font-weight:800;color:#dc2626;background:#fef2f2;border:1px solid #fecaca;padding:2px 6px;border-radius:999px">⏱ 05:00</span>
+                      </div>
+                      <div id="pmPpUpsellTitle" style="font-size:12.5px;font-weight:800;color:#111827;line-height:1.25;margin-bottom:4px">Desbloqueie o Pacote VIP Completo</div>
+                      <div id="pmPpUpsellDesc" style="font-size:10px;color:#6b7280;line-height:1.35;margin-bottom:7px">Aproveite agora com desconto exclusivo antes de sair desta página.</div>
+                      <div id="pmPpUpsellBenefits" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:9.5px;color:#374151"></div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #f3e4d8;border-radius:10px;padding:7px 9px;margin-bottom:8px">
+                        <div>
+                          <div id="pmPpUpsellOldWrap" style="font-size:9px;color:#9ca3af;display:flex;align-items:center;gap:4px">
+                            <span>De <s id="pmPpUpsellOldPrice">R$ 39,90</s></span>
+                            <span id="pmPpUpsellOff" style="background:#10b981;color:#fff;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:999px">-70% OFF</span>
+                          </div>
+                          <div style="font-size:8.5px;color:#6b7280">Pagamento único PIX</div>
+                        </div>
+                        <div id="pmPpUpsellPrice" style="font-size:15px;font-weight:850;color:#ea580c">R$ 12,00</div>
+                      </div>
+                      <div class="pm-plan-btn" style="justify-content:center;font-size:10.5px;padding:8px 10px;margin:0" id="pmPpUpsellBtn">LIBERAR OFERTA AGORA · R$ 12,00</div>
+                      <div id="pmPpUpsellSkip" class="hidden" style="text-align:center;font-size:9.5px;color:#6b7280;text-decoration:underline;margin-top:6px">Não obrigado, ir apenas para minha assinatura</div>
+                    </div>
+
+                    <div style="font-size:10px;color:#6b7280;margin-top:8px;padding-bottom:4px;word-break:break-word" id="pmPpExtraHint">Etapa adicional ativa: R$ 12,00</div>
                   </div>
                 </div>
               </aside>
@@ -1291,6 +1365,6 @@
   </div>
 
   <div class="toast" id="adminToast" role="status" aria-live="polite"></div>
-  <script src="/admin/admin.js?v=20270102a"></script>
+  <script src="/admin/admin.js?v=20270102b"></script>
 </body>
 </html>

@@ -4,10 +4,6 @@ import { getSupabaseEnv, sbFetch } from './_supabase.js';
 import { forwardToAwsIfSet } from './_awsProxy.js';
 
 const WIINPAY_API_URL = 'https://api-v2.wiinpay.com.br/payment/create';
-const DEFAULT_API_KEY = 'fab9e3efaccd546d93aac2fca5de02af7fa10ea141310e504f0c63d676d2f4aa';
-const FOLDER_WIINPAY_KEYS = {
-  katiasoares: '6827a3b285dcc8a24129d999a5c8264c249bc7730177345aa67fad026e148e31'
-};
 const PLAN_PRICES = {
   mensal: 25.00,
   trimestral: 45.00,
@@ -33,12 +29,11 @@ export default async function handler(req, res) {
     const planoKey = String(body.plano || '').trim();
     const slug = String(body.slug || '').trim().toLowerCase();
     const envKeyName = slug ? `WIINPAY_KEY_${slug.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` : '';
-    const folderApiKey = (envKeyName && process.env[envKeyName]) ||
-      (Object.prototype.hasOwnProperty.call(FOLDER_WIINPAY_KEYS, slug) ? FOLDER_WIINPAY_KEYS[slug] : '');
+    const folderApiKey = (envKeyName && process.env[envKeyName]) ? String(process.env[envKeyName]).trim() : '';
 
     if (!folderApiKey && (await forwardToAwsIfSet(req, res))) return;
 
-    let apiKey = folderApiKey || process.env.WIINPAY_API_KEY || DEFAULT_API_KEY;
+    let apiKey = folderApiKey || String(process.env.WIINPAY_API_KEY || '').trim();
     let siteId = body.site_id || null;
     let userId = null;
     let amount = Object.prototype.hasOwnProperty.call(PLAN_PRICES, planoKey)
@@ -59,8 +54,9 @@ export default async function handler(req, res) {
 
         // Preço oficial do plano configurado no site
         if (planoKey === 'extra12') {
+          const isCustomPost = site.config?.postPaymentMode === 'custom';
           const customExtra = Number(site.config?.postPayment?.extraAmount);
-          amount = Number.isFinite(customExtra) && customExtra >= 3 ? customExtra : 12.00;
+          amount = isCustomPost && Number.isFinite(customExtra) && customExtra >= 3 ? customExtra : 12.00;
         } else if (planoKey && site.config?.plans?.[planoKey]?.price) {
           amount = Number(site.config.plans[planoKey].price);
         }
@@ -76,6 +72,10 @@ export default async function handler(req, res) {
           }
         }
       }
+    }
+
+    if (!apiKey) {
+      return res.status(503).json({ error: 'Gateway WiinPay não configurado nas variáveis de ambiente.' });
     }
 
     if (!Number.isFinite(amount) || amount < 3) {
@@ -106,7 +106,8 @@ export default async function handler(req, res) {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000)
     });
 
     const data = await response.json().catch(() => ({}));
